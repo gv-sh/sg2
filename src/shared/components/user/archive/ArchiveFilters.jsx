@@ -1,4 +1,4 @@
-// Theme chips (shared by galaxy and grid) and the year slider (grid).
+// Theme chips (shared by the cone and the grid) and the year slider (grid).
 import React from 'react';
 
 export const ThemeChips = ({ themes, active, onChange, total, overlay = false, scroll = false }) => {

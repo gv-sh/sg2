@@ -1,0 +1,672 @@
+// The Archive as a cone of futures. Every dot is a real story (no decoration).
+// The tip is now; the cone opens towards 2150. A story's year sets how far
+// along it sits, its main theme sets which slice of the cone it sits in.
+// Scroll, swipe, the arrow keys or the timeline carry the camera from a side
+// view of the whole cone into the cone and along it through time.
+// Drag turns the cone around its own axis. Tap a dot for its card, tap again to read.
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import dotTextureURL from '../../ui/img/dotTexture.png';
+import { prefersReducedMotion } from '../stories/HeroEffects.jsx';
+
+const STAR_COLOURS = ['#E16740', '#4A9BE0', '#F1B828'];
+const HIGHLIGHT = '#F1B828';
+const START_YEAR = 2026;
+const END_YEAR = 2150;
+const SPAN = END_YEAR - START_YEAR;
+const LENGTH = 1000;   // length of the cone along its axis (x)
+const RADIUS = 330;    // radius of the open end
+const THEME_ORDER = ['planet', 'money', 'people', 'technology', 'power'];
+const TICKS = [2026, 2050, 2075, 2100, 2125, 2150];
+const OVERVIEW_END = 0.06; // travel below this blends from the side view into the cone
+
+const hash01 = (str, salt = 0) => {
+  let h = 2166136261 ^ salt;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 100000) / 100000;
+};
+
+export const canUseWebGL = () => {
+  try {
+    const c = document.createElement('canvas');
+    return Boolean(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')));
+  } catch {
+    return false;
+  }
+};
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const yearToT = (year) => clamp((year - START_YEAR) / SPAN, 0, 1);
+export const travelToYear = (travel) => Math.round(START_YEAR + clamp(travel, 0, 1) * SPAN);
+
+/** Where a story sits in the cone: t along (0 = now, 1 = 2150), rho out from the axis, phi around it. */
+export const conePlace = (story) => {
+  const t = story.year ? Math.max(0.03, yearToT(story.year)) : 1.05; // undated stories sit just past 2150
+  const rho = 0.15 + Math.sqrt(hash01(story.id, 3)) * 0.8;
+  const main = (story.themes || [])[0];
+  const slice = THEME_ORDER.indexOf(main);
+  const phi = slice >= 0
+    ? ((slice + 0.1 + hash01(story.id) * 0.8) / THEME_ORDER.length) * Math.PI * 2
+    : hash01(story.id) * Math.PI * 2;
+  return { t, rho, phi };
+};
+
+const VERTEX = `
+  attribute float size;
+  attribute float alpha;
+  attribute vec3 customColor;
+  attribute float phase;
+  uniform float uScale;
+  uniform float uTime;
+  uniform float uBreath;
+  uniform float uNowX;
+  varying vec3 vColor;
+  varying float vAlpha;
+  void main() {
+    vColor = customColor;
+    // Drift in and out from the axis, like the dots on the home page
+    float b = 1.0 + uBreath * 0.14 * sin(uTime * (0.35 + phase * 0.25) + phase * 6.2831);
+    vec3 p = vec3(position.x + uBreath * 4.0 * sin(uTime * 0.2 + phase * 9.0), position.y * b, position.z * b);
+    vec4 world = modelMatrix * vec4(p, 1.0);
+    // Stories from years already passed fade away behind the travel point
+    vAlpha = alpha * smoothstep(-90.0, -5.0, world.x - uNowX);
+    vec4 mv = viewMatrix * world;
+    gl_PointSize = min(30.0, size * (uScale / -mv.z));
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+
+const FRAGMENT = `
+  uniform sampler2D pointTexture;
+  varying vec3 vColor;
+  varying float vAlpha;
+  void main() {
+    vec4 t = texture2D(pointTexture, gl_PointCoord);
+    gl_FragColor = vec4(vColor, t.a * vAlpha);
+  }
+`;
+
+const ease = (cur, target, k) => cur + (target - cur) * k;
+
+const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className = '' }) => {
+  const containerRef = useRef(null);
+  const apiRef = useRef({});
+  const hoverRef = useRef(null);
+  const cardRef = useRef(null);
+  const lineRef = useRef(null);
+  const markerRef = useRef(null);
+  const nowLabelRef = useRef(null);
+  const endLabelRef = useRef(null);
+  const trackRef = useRef(null);
+
+  const [hovered, setHovered] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [travelShown, setTravelShown] = useState(0);
+  const selectedRef = useRef(null);
+  const hoveredRef = useRef(null);
+  selectedRef.current = selected;
+  hoveredRef.current = hovered;
+  const onOpenRef = useRef(onOpen);
+  onOpenRef.current = onOpen;
+  const onFailRef = useRef(onFail);
+  onFailRef.current = onFail;
+
+  // Travel: 0 = the side view of the whole cone at now, 1 = the far end (2150)
+  const travelTarget = useRef(0);
+  const setTravel = useCallback((v) => {
+    travelTarget.current = clamp(v, 0, 1);
+  }, []);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return undefined;
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch (e) {
+      if (onFailRef.current) onFailRef.current(e);
+      return undefined;
+    }
+    const reduced = prefersReducedMotion();
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(pixelRatio);
+    renderer.setClearColor(0x000000, 0);
+    renderer.domElement.style.display = 'block';
+    renderer.domElement.style.touchAction = 'none';
+    container.prepend(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(55, 1, 1, 6000);
+    const cone = new THREE.Group(); // turned around its own axis by dragging
+    scene.add(cone);
+
+    const texture = new THREE.TextureLoader().load(dotTextureURL);
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        pointTexture: { value: texture },
+        uScale: { value: 400 },
+        uTime: { value: 0 },
+        uBreath: { value: reduced ? 0 : 1 },
+        uNowX: { value: -1e6 }
+      },
+      vertexShader: VERTEX,
+      fragmentShader: FRAGMENT,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true
+    });
+
+    const n = stories.length;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(n * 3);
+    const col = new Float32Array(n * 3);
+    const size = new Float32Array(n);
+    const alpha = new Float32Array(n);
+    const phase = new Float32Array(n);
+    const baseCol = new Float32Array(n * 3);
+    const tCol = new Float32Array(n * 3);
+    const tSize = new Float32Array(n);
+    const tAlpha = new Float32Array(n);
+    const places = [];
+    const local = []; // positions inside the cone group (before it is turned)
+    const tmp = new THREE.Color();
+    stories.forEach((s, i) => {
+      const pl = conePlace(s);
+      places.push(pl);
+      const r = RADIUS * Math.min(1, pl.t) * pl.rho;
+      const v = new THREE.Vector3(pl.t * LENGTH, Math.sin(pl.phi) * r, Math.cos(pl.phi) * r);
+      local.push(v);
+      pos.set([v.x, v.y, v.z], i * 3);
+      tmp.set(STAR_COLOURS[Math.floor(hash01(s.id, 11) * 3)]);
+      baseCol.set([tmp.r, tmp.g, tmp.b], i * 3);
+      col.set([tmp.r, tmp.g, tmp.b], i * 3);
+      size[i] = 18;
+      alpha[i] = 1;
+      phase[i] = hash01(s.id, 5);
+    });
+    tCol.set(baseCol);
+    tSize.set(size);
+    tAlpha.set(alpha);
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('customColor', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('size', new THREE.BufferAttribute(size, 1));
+    geo.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1));
+    geo.setAttribute('phase', new THREE.BufferAttribute(phase, 1));
+    const points = new THREE.Points(geo, material);
+    cone.add(points);
+
+    // A faint dashed ring marks the decade just ahead while travelling (a line, not a dot)
+    const ringPts = [];
+    for (let i = 0; i < 128; i++) {
+      const a = (i / 128) * Math.PI * 2;
+      ringPts.push(new THREE.Vector3(0, Math.sin(a), Math.cos(a)));
+    }
+    const ringGeo = new THREE.BufferGeometry().setFromPoints(ringPts);
+    const ringMat = new THREE.LineDashedMaterial({ color: 0xebb840, transparent: true, opacity: 0, dashSize: 0.02, gapSize: 0.05, depthTest: false });
+    const ring = new THREE.LineLoop(ringGeo, ringMat);
+    ring.computeLineDistances();
+    cone.add(ring);
+
+    let themeId = 'all';
+    let focusDecade = null;
+    const restyle = () => {
+      stories.forEach((s, i) => {
+        const lit = themeId === 'all' || (s.themes || []).includes(themeId);
+        const inFocus = focusDecade !== null && s.year >= focusDecade && s.year < focusDecade + 10;
+        if (themeId !== 'all' && lit) tmp.set(HIGHLIGHT);
+        else if (themeId !== 'all') tmp.set('#8a8a8a');
+        else tmp.setRGB(baseCol[i * 3], baseCol[i * 3 + 1], baseCol[i * 3 + 2]);
+        tCol[i * 3] = tmp.r; tCol[i * 3 + 1] = tmp.g; tCol[i * 3 + 2] = tmp.b;
+        let a = lit ? 1 : 0.16;
+        let sz = lit ? 18 : 12;
+        if (focusDecade !== null && lit) {
+          if (inFocus) sz *= 1.45; else a *= 0.55;
+        }
+        tAlpha[i] = a;
+        tSize[i] = sz;
+      });
+    };
+
+    const setTheme = (id) => { themeId = id; restyle(); };
+
+    // Camera poses: a side view of the whole cone, and a view along the axis
+    const overviewPos = new THREE.Vector3(LENGTH * 0.5 - 40, 260, 860);
+    const overviewLook = new THREE.Vector3(LENGTH * 0.5 + 40, 60, 0);
+    // Inside the cone the camera trails the travel point, further back as the cone widens,
+    // so the decade you are in stays in view
+    const axisPose = (travel) => {
+      const tv = clamp(travel, OVERVIEW_END, 1);
+      const nowX = tv * LENGTH;
+      const back = 300 + 220 * tv;
+      return { pos: new THREE.Vector3(nowX - back, 0, 0), look: new THREE.Vector3(nowX + 300, 0, 0) };
+    };
+    let fovOverview = 50;
+    let fovTravel = 70;
+    let travel = 0;
+    const camLook = new THREE.Vector3();
+    const applyFov = (fov) => {
+      if (Math.abs(camera.fov - fov) < 0.01) return;
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+      material.uniforms.uScale.value = ((size2.h * pixelRatio) / (2 * Math.tan((fov * Math.PI) / 360))) * 0.55;
+    };
+    const placeCamera = (tv) => {
+      let e = 1;
+      if (tv <= OVERVIEW_END) {
+        const b = tv / OVERVIEW_END;
+        e = b * b * (3 - 2 * b);
+        const a = axisPose(OVERVIEW_END);
+        camera.position.lerpVectors(overviewPos, a.pos, e);
+        camLook.lerpVectors(overviewLook, a.look, e);
+      } else {
+        const a = axisPose(tv);
+        camera.position.copy(a.pos);
+        camLook.copy(a.look);
+      }
+      applyFov(fovOverview + (fovTravel - fovOverview) * e);
+      camera.lookAt(camLook);
+      material.uniforms.uNowX.value = tv > OVERVIEW_END * 0.6 ? clamp(tv, 0, 1) * LENGTH : -1e6;
+    };
+
+    let size2 = { w: 1, h: 1 };
+    const resize = () => {
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      size2 = { w, h };
+      renderer.setSize(w, h, false);
+      renderer.domElement.style.width = `${w}px`;
+      renderer.domElement.style.height = `${h}px`;
+      camera.aspect = w / h;
+      fovOverview = w / h < 1 ? 75 : 50;
+      fovTravel = w / h < 1 ? 85 : 70;
+      // Tall screens: step back so the whole cone fits across
+      overviewPos.z = 860 * Math.max(1, 0.8 / (w / h));
+      camera.updateProjectionMatrix();
+      material.uniforms.uScale.value = ((h * pixelRatio) / (2 * Math.tan((camera.fov * Math.PI) / 360))) * 0.55;
+    };
+    resize();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    if (ro) ro.observe(container);
+
+    // Screen position of a story right now (includes the cone's turn, not the breathing)
+    const world = new THREE.Vector3();
+    const toScreen = (vec, w, h) => {
+      world.copy(vec).applyMatrix4(cone.matrixWorld);
+      const p = world.clone().project(camera);
+      if (p.z > 1 || p.z < -1) return null;
+      return { x: (p.x * 0.5 + 0.5) * w, y: (-p.y * 0.5 + 0.5) * h, ahead: world.x - material.uniforms.uNowX.value };
+    };
+
+    const pick = (clientX, clientY, radius) => {
+      const rect = container.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      let best = -1;
+      let bestD = radius * radius;
+      const travelling = travel > OVERVIEW_END * 0.6;
+      for (let i = 0; i < n; i++) {
+        if (tAlpha[i] < 0.5) continue;
+        const s = toScreen(local[i], rect.width, rect.height);
+        if (!s) continue;
+        if (travelling && s.ahead < -30) continue; // already passed
+        const d = (s.x - x) ** 2 + (s.y - y) ** 2;
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      return best;
+    };
+
+    // Input: wheel and vertical swipes travel; horizontal drags turn the cone
+    const el = renderer.domElement;
+    let spin = 0;
+    let spinTarget = 0;
+    let down = null;
+    const onWheel = (e) => {
+      e.preventDefault();
+      const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
+      travelTarget.current = clamp(travelTarget.current + dy * 0.0005, 0, 1);
+    };
+    const onPointerDown = (e) => {
+      down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), mode: null };
+      el.setPointerCapture(e.pointerId);
+    };
+    const onPointerMove = (e) => {
+      if (down) {
+        const dx = e.clientX - down.lx;
+        const dy = e.clientY - down.ly;
+        down.lx = e.clientX;
+        down.ly = e.clientY;
+        if (!down.mode && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) {
+          const vertical = Math.abs(e.clientY - down.y) > Math.abs(e.clientX - down.x);
+          down.mode = vertical && e.pointerType !== 'mouse' ? 'travel' : 'spin';
+        }
+        if (down.mode === 'spin') spinTarget += dx * 0.006;
+        if (down.mode === 'travel') travelTarget.current = clamp(travelTarget.current - dy * 0.0009, 0, 1);
+        return;
+      }
+      if (e.pointerType !== 'mouse') return;
+      const idx = pick(e.clientX, e.clientY, 16);
+      const cur = hoveredRef.current;
+      if (idx === -1) {
+        if (cur) setHovered(null);
+        el.style.cursor = 'grab';
+      } else {
+        if (!cur || cur.index !== idx) setHovered({ id: stories[idx].id, index: idx });
+        el.style.cursor = 'pointer';
+      }
+    };
+    const onPointerUp = (e) => {
+      if (!down) return;
+      const tap = !down.mode && performance.now() - down.t < 600;
+      down = null;
+      if (!tap) return;
+      const idx = pick(e.clientX, e.clientY, e.pointerType === 'mouse' ? 18 : 30);
+      if (idx === -1) { setSelected(null); return; }
+      const story = stories[idx];
+      if (selectedRef.current && selectedRef.current.id === story.id) {
+        if (onOpenRef.current) onOpenRef.current(story.id);
+      } else {
+        setSelected({ id: story.id, index: idx });
+      }
+    };
+    const onPointerLeave = () => { if (hoveredRef.current && !down) setHovered(null); };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('pointerdown', onPointerDown);
+    el.addEventListener('pointermove', onPointerMove);
+    el.addEventListener('pointerup', onPointerUp);
+    const onPointerCancel = () => { down = null; };
+    el.addEventListener('pointercancel', onPointerCancel);
+    el.addEventListener('pointerleave', onPointerLeave);
+    el.style.cursor = 'grab';
+
+    // Overlays pinned to positions in the scene
+    const place = (node, p, dx = 0, dy = 0) => {
+      if (!node) return;
+      if (!p) { node.style.visibility = 'hidden'; return; }
+      node.style.visibility = 'visible';
+      node.style.transform = `translate(${Math.round(p.x + dx)}px, ${Math.round(p.y + dy)}px)`;
+    };
+    const tipVec = new THREE.Vector3(0, 0, 0);
+    const endVec = new THREE.Vector3(LENGTH, 0, 0);
+    const updateOverlays = () => {
+      const { w, h } = size2;
+      const overview = travel <= OVERVIEW_END * 0.5;
+      place(nowLabelRef.current, overview ? toScreen(tipVec, w, h) : null, -46, -9);
+      place(endLabelRef.current, overview ? toScreen(endVec, w, h) : null, 12, -9);
+      const hov = hoveredRef.current;
+      const sel = selectedRef.current;
+      if (hoverRef.current) {
+        if (hov && (!sel || sel.id !== hov.id)) place(hoverRef.current, toScreen(local[hov.index], w, h), 14, -50);
+        else hoverRef.current.style.visibility = 'hidden';
+      }
+      if (sel && cardRef.current) {
+        const sp = toScreen(local[sel.index], w, h);
+        const card = cardRef.current;
+        const gone = !sp || (travel > OVERVIEW_END * 0.6 && sp.ahead < -40);
+        if (gone) {
+          card.style.visibility = 'hidden';
+          if (markerRef.current) markerRef.current.style.visibility = 'hidden';
+          if (lineRef.current) lineRef.current.setAttribute('visibility', 'hidden');
+        } else {
+          const cw = card.offsetWidth || 300;
+          const ch = card.offsetHeight || 320;
+          const onRight = sp.x + 60 + cw < w - 12;
+          const cx = clamp(onRight ? sp.x + 60 : sp.x - 60 - cw, 12, w - cw - 12);
+          const cy = clamp(sp.y - ch * 0.55, 12, h - ch - 12);
+          card.style.visibility = 'visible';
+          card.style.transform = `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`;
+          place(markerRef.current, sp, -14, -14);
+          if (lineRef.current) {
+            lineRef.current.setAttribute('visibility', 'visible');
+            lineRef.current.setAttribute('x1', sp.x);
+            lineRef.current.setAttribute('y1', sp.y);
+            lineRef.current.setAttribute('x2', onRight ? cx : cx + cw);
+            lineRef.current.setAttribute('y2', cy + Math.min(ch * 0.5, 120));
+          }
+        }
+      }
+    };
+
+    let raf = 0;
+    let last = performance.now();
+    let shownYear = null;
+    const tick = (now) => {
+      raf = requestAnimationFrame(tick);
+      if (document.hidden) return;
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      const k = reduced ? 1 : Math.min(1, dt * 6);
+      const kt = reduced ? 1 : Math.min(1, dt * 3.2);
+
+      travel = ease(travel, travelTarget.current, kt);
+      if (Math.abs(travel - travelTarget.current) < 0.0005) travel = travelTarget.current;
+      spin = ease(spin, spinTarget, kt);
+      cone.rotation.x = spin;
+      cone.updateMatrixWorld();
+      placeCamera(travel);
+
+      // The decade just ahead of the camera gets the focus
+      const camYear = START_YEAR + clamp(travel, 0, 1) * SPAN;
+      const nextFocus = travel > OVERVIEW_END ? Math.floor(Math.round(camYear) / 10) * 10 : null;
+      if (nextFocus !== focusDecade) { focusDecade = nextFocus; restyle(); }
+      if (focusDecade !== null && focusDecade <= END_YEAR) {
+        const t = yearToT(focusDecade + 5);
+        const r = RADIUS * t * 0.98;
+        ring.position.set(t * LENGTH, 0, 0);
+        ring.scale.set(1, r, r);
+        ringMat.dashSize = 6 / r;
+        ringMat.gapSize = 14 / r;
+        ringMat.opacity = ease(ringMat.opacity, 0.4, k);
+      } else {
+        ringMat.opacity = ease(ringMat.opacity, 0, k);
+      }
+
+      const colAttr = geo.getAttribute('customColor');
+      const sizeAttr = geo.getAttribute('size');
+      const alphaAttr = geo.getAttribute('alpha');
+      const hovIdx = hoveredRef.current ? hoveredRef.current.index : -1;
+      const selIdx = selectedRef.current ? selectedRef.current.index : -1;
+      for (let i = 0; i < n; i++) {
+        for (let c = 0; c < 3; c++) col[i * 3 + c] = ease(col[i * 3 + c], tCol[i * 3 + c], k);
+        const boost = i === selIdx ? 1.8 : i === hovIdx ? 1.4 : 1;
+        size[i] = ease(size[i], tSize[i] * boost, k);
+        alpha[i] = ease(alpha[i], tAlpha[i], k);
+      }
+      colAttr.needsUpdate = true;
+      sizeAttr.needsUpdate = true;
+      alphaAttr.needsUpdate = true;
+      material.uniforms.uTime.value = now / 1000;
+
+      renderer.render(scene, camera);
+      updateOverlays();
+
+      // Keep the timeline and year counter in step, without re-rendering every frame
+      const y = Math.round(camYear);
+      if (y !== shownYear) { shownYear = y; setTravelShown(travel); }
+    };
+    raf = requestAnimationFrame(tick);
+
+    const pending = apiRef.current.pendingTheme;
+    apiRef.current = { setTheme };
+    setTheme(pending || 'all');
+
+    return () => {
+      cancelAnimationFrame(raf);
+      if (ro) ro.disconnect();
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('pointerdown', onPointerDown);
+      el.removeEventListener('pointermove', onPointerMove);
+      el.removeEventListener('pointerup', onPointerUp);
+      el.removeEventListener('pointerleave', onPointerLeave);
+      el.removeEventListener('pointercancel', onPointerCancel);
+      geo.dispose();
+      material.dispose();
+      ringGeo.dispose();
+      ringMat.dispose();
+      texture.dispose();
+      renderer.dispose();
+      if (el.parentNode) el.parentNode.removeChild(el);
+      apiRef.current = {};
+    };
+  }, [stories]);
+
+  useEffect(() => {
+    if (apiRef.current.setTheme) apiRef.current.setTheme(activeTheme);
+    else apiRef.current.pendingTheme = activeTheme;
+    setSelected((sel) => {
+      if (!sel || activeTheme === 'all') return sel;
+      const story = stories[sel.index];
+      return story && (story.themes || []).includes(activeTheme) ? sel : null;
+    });
+  }, [activeTheme, stories]);
+
+  // Keyboard: arrows and Page keys travel, Home returns to now
+  const onKeyDown = (e) => {
+    const step = { ArrowRight: 0.03, ArrowDown: 0.03, PageDown: 0.08, ArrowLeft: -0.03, ArrowUp: -0.03, PageUp: -0.08 }[e.key];
+    if (step) { e.preventDefault(); setTravel(travelTarget.current + step); }
+    if (e.key === 'Home') { e.preventDefault(); setTravel(0); }
+    if (e.key === 'End') { e.preventDefault(); setTravel(1); }
+  };
+
+  // Timeline: drag or tap anywhere on it to travel
+  const onTrackPointer = (e) => {
+    if (e.type === 'pointermove' && e.buttons === 0) return;
+    const rect = trackRef.current.getBoundingClientRect();
+    setTravel((e.clientX - rect.left) / rect.width);
+  };
+
+  const year = travelToYear(travelShown);
+  const atNow = travelShown <= OVERVIEW_END * 0.5;
+  const focus = !atNow ? Math.floor(year / 10) * 10 : null;
+  const focusCount = focus !== null && focus <= END_YEAR
+    ? stories.filter((s) => s.year >= focus && s.year < focus + 10 && (activeTheme === 'all' || (s.themes || []).includes(activeTheme))).length
+    : null;
+
+  const selectedStory = selected ? stories[selected.index] : null;
+  const hoveredStory = hovered ? stories[hovered.index] : null;
+  const open = useCallback((id) => { if (onOpen) onOpen(id); }, [onOpen]);
+
+  return (
+    <div
+      ref={containerRef}
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      aria-label="Cone of futures. Use the arrow keys to travel through time."
+      className={`overflow-hidden select-none outline-none ${className || 'relative'}`}
+    >
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <span ref={nowLabelRef} className="absolute left-0 top-0 text-xs uppercase tracking-[0.14em] text-white/70" style={{ visibility: 'hidden' }}>Now</span>
+        <span ref={endLabelRef} className="absolute left-0 top-0 text-xs tracking-[0.14em] text-white/50" style={{ visibility: 'hidden' }}>2150</span>
+        <svg className="absolute inset-0 h-full w-full">
+          <line ref={lineRef} stroke="rgba(235,184,64,0.8)" strokeWidth="1" visibility="hidden" />
+        </svg>
+        {selectedStory && (
+          <span ref={markerRef} className="absolute left-0 top-0 h-7 w-7 rounded-full border border-[#EBB840]" style={{ visibility: 'hidden' }} />
+        )}
+      </div>
+
+      {/* Year counter */}
+      <div className="pointer-events-none absolute right-5 top-[200px] flex flex-col items-end gap-1 md:right-16 md:top-[120px]" aria-live="polite">
+        <span className="text-5xl font-extrabold leading-none tracking-tight text-[#EBB840] md:text-[80px]">
+          {atNow ? 'Now' : focus && focus <= END_YEAR ? `${focus}s` : year}
+        </span>
+        <span className="text-sm text-white/70 md:text-[15px]">
+          {atNow
+            ? `${START_YEAR} · scroll to travel`
+            : focusCount !== null
+              ? `${year} · ${focusCount} ${focusCount === 1 ? 'future' : 'futures'} in the ${focus}s`
+              : `${year}`}
+        </span>
+      </div>
+
+      {/* Timeline */}
+      <div className="absolute inset-x-5 bottom-[118px] md:inset-x-16 md:bottom-[124px]">
+        <div className="mb-2 flex items-center justify-between text-[13px] uppercase tracking-[0.14em] text-white/55">
+          <span>{atNow ? 'Scroll or drag to travel through time' : 'Travelling'}</span>
+          {!atNow && (
+            <button type="button" onClick={() => setTravel(0)} className="pointer-events-auto rounded-full border border-white/20 px-3 py-1 text-[12px] normal-case tracking-normal text-white/80 hover:border-white/50">
+              Back to now
+            </button>
+          )}
+        </div>
+        <div
+          ref={trackRef}
+          role="slider"
+          tabIndex={0}
+          aria-label="Travel through time"
+          aria-valuemin={START_YEAR}
+          aria-valuemax={END_YEAR}
+          aria-valuenow={year}
+          aria-valuetext={atNow ? 'Now' : String(year)}
+          onKeyDown={onKeyDown}
+          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onTrackPointer(e); }}
+          onPointerMove={onTrackPointer}
+          className="relative h-11 cursor-pointer touch-none"
+        >
+          <div className="absolute inset-x-0 top-[21px] h-0.5 bg-white/15" />
+          {focus !== null && focus <= END_YEAR && (
+            <div
+              className="absolute top-[18px] h-2 rounded bg-[#EBB840]/35"
+              style={{ left: `${yearToT(focus) * 100}%`, width: `${(Math.min(10, END_YEAR - focus) / SPAN) * 100}%` }}
+            />
+          )}
+          {TICKS.map((t) => (
+            <span key={t} className="absolute top-[16px] h-3 w-0.5 -translate-x-1/2 bg-white/35" style={{ left: `${yearToT(t) * 100}%` }} />
+          ))}
+          {TICKS.map((t, i) => (
+            <span
+              key={`l${t}`}
+              className={`absolute top-[32px] whitespace-nowrap text-[13px] text-white/55 ${i % 2 === 1 ? 'hidden md:inline' : ''}`}
+              style={{ left: `${yearToT(t) * 100}%`, transform: `translateX(${i === 0 ? '0' : i === TICKS.length - 1 ? '-100%' : '-50%'})` }}
+            >
+              {t === START_YEAR ? 'Now' : t}
+            </span>
+          ))}
+          <span
+            className="absolute top-[10px] h-6 w-6 -translate-x-1/2 rounded-full bg-[#EBB840] shadow-[0_0_0_6px_rgba(235,184,64,0.18)]"
+            style={{ left: `${clamp(travelShown, 0, 1) * 100}%` }}
+          />
+        </div>
+      </div>
+
+      {hoveredStory && (
+        <div
+          ref={hoverRef}
+          className="pointer-events-none absolute left-0 top-0 flex flex-col gap-0.5 whitespace-nowrap rounded-lg border border-white/15 bg-black/75 px-3 py-2"
+          style={{ visibility: 'hidden' }}
+        >
+          {hoveredStory.year && <span className="text-xs font-semibold text-[#EBB840]">{hoveredStory.year}</span>}
+          <span className="text-sm text-white">{hoveredStory.title}</span>
+        </div>
+      )}
+
+      {selectedStory && (
+        <a
+          ref={cardRef}
+          href={`/story?id=${selectedStory.id}`}
+          onClick={(e) => { e.preventDefault(); open(selectedStory.id); }}
+          className="absolute left-0 top-0 z-10 flex w-[min(300px,80vw)] flex-col overflow-hidden rounded-xl border border-[#EBB840]/60 bg-[#161616] text-left text-white no-underline shadow-[0_24px_60px_rgba(0,0,0,0.6)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#EBB840]"
+          style={{ visibility: 'hidden' }}
+        >
+          {selectedStory.image_thumbnail_url && (
+            <img src={selectedStory.image_thumbnail_url} alt="" className="h-[170px] w-full object-cover" draggable="false" />
+          )}
+          <span className="flex flex-col gap-2 p-4">
+            <span className="flex items-baseline gap-3">
+              {selectedStory.year && <span className="text-2xl font-extrabold leading-none text-[#EBB840]">{selectedStory.year}</span>}
+              <span className="text-lg font-bold leading-tight">{selectedStory.title}</span>
+            </span>
+            {selectedStory.quote && <span className="line-clamp-3 text-sm italic leading-snug text-white/75">{selectedStory.quote}</span>}
+            <span className="text-sm font-semibold text-[#EBB840]">Tap again to read →</span>
+          </span>
+        </a>
+      )}
+    </div>
+  );
+};
+
+export default ArchiveCone;

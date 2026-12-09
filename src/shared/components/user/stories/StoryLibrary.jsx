@@ -1,4 +1,4 @@
-// The Archive page: every story as a galaxy (default) or a grid with rhythm.
+// The Archive page: every story as a cone of futures (default) or a grid with rhythm.
 // The same five broad themes filter both views; the grid also has a year slider.
 // View, theme and decade live in the address (?view=grid&theme=planet&decade=2070)
 // so the back button returns to the same place.
@@ -9,13 +9,13 @@ import { Alert, AlertDescription } from '../../ui/alert.tsx';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { EmptyLibrary } from './EmptyStates.jsx';
 import { fetchArchiveIndex } from '#user/services/api.js';
-import ArchiveGalaxy, { canUseWebGL } from '../archive/ArchiveGalaxy.jsx';
+import ArchiveCone, { canUseWebGL } from '../archive/ArchiveCone.jsx';
 import ArchiveGrid from '../archive/ArchiveGrid.jsx';
 import { ThemeChips, YearSlider } from '../archive/ArchiveFilters.jsx';
 
-const GalaxyIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-    <ellipse cx="12" cy="12" rx="10" ry="4.5" /><circle cx="12" cy="12" r="1.6" />
+const ConeIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M3 12 L20 4 M3 12 L20 20" /><ellipse cx="20" cy="12" rx="2.2" ry="8" />
   </svg>
 );
 const GridIcon = () => (
@@ -24,7 +24,7 @@ const GridIcon = () => (
   </svg>
 );
 
-const ViewSwitch = ({ view, onChange, galaxyAvailable }) => {
+const ViewSwitch = ({ view, onChange, coneAvailable }) => {
   const btn = (id, label, Icon) => {
     const on = view === id;
     return (
@@ -38,10 +38,10 @@ const ViewSwitch = ({ view, onChange, galaxyAvailable }) => {
       </button>
     );
   };
-  if (!galaxyAvailable) return null;
+  if (!coneAvailable) return null;
   return (
     <div className="flex shrink-0 rounded-full border border-white/15 bg-white/[0.08] p-1 backdrop-blur-sm" role="group" aria-label="Archive view">
-      {btn('galaxy', 'Galaxy', GalaxyIcon)}
+      {btn('cone', 'Cone', ConeIcon)}
       {btn('grid', 'Grid', GridIcon)}
     </div>
   );
@@ -60,14 +60,29 @@ const Heading = ({ total, compact }) => (
   </div>
 );
 
+// Phones get the grid only; the cone needs a wider screen
+const WIDE_QUERY = '(min-width: 768px)';
+const useWideScreen = () => {
+  const get = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(WIDE_QUERY).matches : true);
+  const [wide, setWide] = useState(get);
+  useEffect(() => {
+    if (!window.matchMedia) return undefined;
+    const mq = window.matchMedia(WIDE_QUERY);
+    const onChange = () => setWide(mq.matches);
+    if (mq.addEventListener) mq.addEventListener('change', onChange); else mq.addListener(onChange);
+    return () => { if (mq.removeEventListener) mq.removeEventListener('change', onChange); else mq.removeListener(onChange); };
+  }, []);
+  return wide;
+};
+
 const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [index, setIndex] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const galaxyAvailable = useMemo(() => canUseWebGL(), []);
-  const [galaxyFailed, setGalaxyFailed] = useState(false);
+  const coneAvailable = useMemo(() => canUseWebGL(), []);
+  const [coneFailed, setConeFailed] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -83,8 +98,9 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
 
   useEffect(() => { load(); }, [load]);
 
-  const canGalaxy = galaxyAvailable && !galaxyFailed;
-  const view = canGalaxy && params.get('view') !== 'grid' ? 'galaxy' : 'grid';
+  const wide = useWideScreen();
+  const canCone = coneAvailable && !coneFailed && wide;
+  const view = canCone && params.get('view') !== 'grid' ? 'cone' : 'grid';
   const themeIds = useMemo(() => (index?.themes || []).map((t) => t.id), [index]);
   const theme = themeIds.includes(params.get('theme')) ? params.get('theme') : 'all';
   const decadeParam = Number(params.get('decade'));
@@ -93,7 +109,7 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
   const update = (changes) => {
     const next = new URLSearchParams(params);
     Object.entries(changes).forEach(([k, v]) => {
-      if (v === null || v === 'all' || (k === 'view' && v === 'galaxy')) next.delete(k);
+      if (v === null || v === 'all' || (k === 'view' && v === 'cone')) next.delete(k);
       else next.set(k, String(v));
     });
     setParams(next, { replace: true });
@@ -150,15 +166,15 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
     return <div className="w-full px-6 pb-20 pt-10"><Heading total={0} /><EmptyLibrary onCreateNew={onCreateNew} /></div>;
   }
 
-  if (view === 'galaxy') {
+  if (view === 'cone') {
     return (
-      <section className="relative h-[100svh] min-h-[520px] w-full overflow-hidden bg-[#0B0B0C] md:h-[calc(100svh-125px)]" aria-label="Archive galaxy">
+      <section className="relative h-[100svh] min-h-[520px] w-full overflow-hidden bg-[#0B0B0C] md:h-[calc(100svh-125px)]" aria-label="Archive cone">
         {index ? (
-          <ArchiveGalaxy
+          <ArchiveCone
             stories={stories}
             activeTheme={theme}
             onOpen={openStory}
-            onFail={() => setGalaxyFailed(true)}
+            onFail={() => setConeFailed(true)}
             className="absolute inset-0"
           />
         ) : (
@@ -169,21 +185,21 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
         <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-start gap-4 p-5 md:flex-row md:justify-between md:p-10 md:px-16">
           <div className="pointer-events-auto flex flex-col gap-3">
             <Heading total={total} compact />
-            <span className="hidden text-sm text-white/55 md:block">Drag to turn · Pinch or scroll to zoom · Tap a star</span>
+            <span className="hidden text-sm text-white/55 md:block">Scroll to travel through time · Drag to turn · Tap a story</span>
           </div>
-          <div className="pointer-events-auto"><ViewSwitch view={view} onChange={(v) => update({ view: v })} galaxyAvailable={canGalaxy} /></div>
+          <div className="pointer-events-auto"><ViewSwitch view={view} onChange={(v) => update({ view: v })} coneAvailable={canCone} /></div>
         </div>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-3 p-5 md:p-8 md:px-16">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
             <span className="text-[13px] uppercase tracking-[0.14em] text-white/60">Light up a theme</span>
-            <span className="hidden text-[13px] text-white/50 md:inline">Each star is a story. The further out, the further ahead.</span>
+            <span className="hidden text-[13px] text-white/50 md:inline">Each dot is a story. The further along, the further ahead.</span>
           </div>
           <div className="pointer-events-auto">
             <ThemeChips themes={themes} active={theme} onChange={(t) => update({ theme: t })} total={total} overlay scroll />
           </div>
         </div>
         <p className="sr-only">
-          The galaxy is a visual map of the archive. Switch to Grid for a list of every story you can browse with the keyboard.
+          The cone is a visual map of the archive. Switch to Grid for a list of every story you can browse with the keyboard.
         </p>
       </section>
     );
@@ -193,7 +209,7 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
     <div className="w-full px-5 pb-20 pt-10 md:px-12 xl:px-[120px]">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
         <Heading total={total} />
-        <div className="rounded-full bg-[#0B0B0C]"><ViewSwitch view={view} onChange={(v) => update({ view: v })} galaxyAvailable={canGalaxy} /></div>
+        <div className="rounded-full bg-[#0B0B0C]"><ViewSwitch view={view} onChange={(v) => update({ view: v })} coneAvailable={canCone} /></div>
       </div>
       {status}
       {index && (

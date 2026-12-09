@@ -226,16 +226,15 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
     const points = new THREE.Points(geo, material);
     cone.add(points);
 
-    // A faint dashed ring marks the decade just ahead while travelling (a line, not a dot)
+    // A faint solid ring marks the decade you are in while travelling (a line, not a dot)
     const ringPts = [];
     for (let i = 0; i < 128; i++) {
       const a = (i / 128) * Math.PI * 2;
       ringPts.push(new THREE.Vector3(0, Math.sin(a), Math.cos(a)));
     }
     const ringGeo = new THREE.BufferGeometry().setFromPoints(ringPts);
-    const ringMat = new THREE.LineDashedMaterial({ color: new THREE.Color(accent), transparent: true, opacity: 0, dashSize: 0.02, gapSize: 0.05, depthTest: false });
+    const ringMat = new THREE.LineBasicMaterial({ color: new THREE.Color(accent), transparent: true, opacity: 0, depthTest: false });
     const ring = new THREE.LineLoop(ringGeo, ringMat);
-    ring.computeLineDistances();
     cone.add(ring);
 
     let themeId = 'all';
@@ -439,12 +438,12 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
         } else {
           const cw = card.offsetWidth || 300;
           const ch = card.offsetHeight || 320;
-          const onRight = sp.x + 40 + cw < w - 12;
-          const cx = clamp(onRight ? sp.x + 40 : sp.x - 40 - cw, 12, w - cw - 12);
+          const onRight = sp.x + 64 + cw < w - 12;
+          const cx = clamp(onRight ? sp.x + 64 : sp.x - 64 - cw, 12, w - cw - 12);
           const cy = clamp(sp.y - ch * 0.55, 12, h - ch - 12);
           card.style.visibility = 'visible';
           card.style.transform = `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`;
-          place(markerRef.current, sp, -14, -14);
+          place(markerRef.current, sp);
         }
       }
     };
@@ -476,8 +475,6 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
         const r = RADIUS * t * 0.98;
         ring.position.set(t * LENGTH, 0, 0);
         ring.scale.set(1, r, r);
-        ringMat.dashSize = 6 / r;
-        ringMat.gapSize = 14 / r;
         ringMat.opacity = ease(ringMat.opacity, 0.4, k);
       } else {
         ringMat.opacity = ease(ringMat.opacity, 0, k);
@@ -490,7 +487,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       const selIdx = selectedRef.current ? selectedRef.current.index : -1;
       for (let i = 0; i < n; i++) {
         for (let c = 0; c < 3; c++) col[i * 3 + c] = ease(col[i * 3 + c], tCol[i * 3 + c], k);
-        const boost = i === selIdx ? 1.8 : i === hovIdx ? 1.4 : 1;
+        const boost = i === selIdx ? 1.3 : i === hovIdx ? 1.4 : 1;
         size[i] = ease(size[i], tSize[i] * boost, k);
         alpha[i] = ease(alpha[i], tAlpha[i], k);
       }
@@ -576,11 +573,23 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       aria-label="Cone of futures. Use the arrow keys to travel through time."
       className={`overflow-hidden select-none outline-none ${className || 'relative'}`}
     >
+      <style>{`
+        @keyframes foh-ripple { 0% { transform: translate(-50%, -50%) scale(1); opacity: 0.85; } 100% { transform: translate(-50%, -50%) scale(6); opacity: 0; } }
+        .foh-ripple { transform: translate(-50%, -50%); animation: foh-ripple 2s cubic-bezier(0.2, 0.6, 0.35, 1) infinite; }
+        .foh-ripple-late { animation-delay: 1s; }
+        @media (prefers-reduced-motion: reduce) { .foh-ripple { animation: none; opacity: 0; } }
+      `}</style>
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
         <span ref={nowLabelRef} className="absolute left-0 top-0 text-xs uppercase tracking-[0.14em] text-foreground/70" style={{ visibility: 'hidden' }}>Now</span>
         <span ref={endLabelRef} className="absolute left-0 top-0 text-xs tracking-[0.14em] text-muted-foreground" style={{ visibility: 'hidden' }}>2150</span>
         {selectedStory && (
-          <span ref={markerRef} className="absolute left-0 top-0 h-7 w-7 rounded-full border border-primary" style={{ visibility: 'hidden' }} />
+          // The selected story glows and sends out ripples of light, like a drop in still water
+          <span ref={markerRef} className="absolute left-0 top-0 h-0 w-0" style={{ visibility: 'hidden' }}>
+            <span className="absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-[0_0_10px_4px_hsl(var(--primary)/0.55),0_0_28px_12px_hsl(var(--primary)/0.25)]" />
+            <span className="absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90" />
+            <span className="foh-ripple absolute h-4 w-4 rounded-full border border-primary" />
+            <span className="foh-ripple foh-ripple-late absolute h-4 w-4 rounded-full border border-primary" />
+          </span>
         )}
       </div>
 

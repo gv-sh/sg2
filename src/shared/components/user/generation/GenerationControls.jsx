@@ -21,7 +21,7 @@ const GenerationControls = ({
                 onClick={onBackToLibrary}
               >
                 <BookOpen className="w-4 h-4 mr-2" />
-                Story Library
+                Archive
               </Button>
             </li>
             <li aria-current="page">
@@ -33,15 +33,7 @@ const GenerationControls = ({
               </div>
             </li>
           </>
-        ) : (
-          // If we're at the library page
-          <li className="inline-flex items-center">
-            <div className="flex items-center">
-              <BookOpen className="w-4 h-4 mr-2 text-primary" />
-              <span className="text-sm font-medium">Story Library</span>
-            </div>
-          </li>
-        )}
+        ) : null /* On the archive page the heading says where you are, so no label here */}
       </ol>
     </nav>
   );

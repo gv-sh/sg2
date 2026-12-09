@@ -156,7 +156,7 @@ const LibraryPage = () => {
       <div className="h-full overflow-auto mt-6 mb-6 px-6">
         <GenerationControls
           onBackToLibrary={() => {}}
-          storyTitle="Story Library"
+          storyTitle="Archive"
         />
         <LibrarySkeleton count={6} />
       </div>
@@ -167,7 +167,7 @@ const LibraryPage = () => {
     <div className="bg-card rounded-md border h-full overflow-auto">
       <GenerationControls
         onBackToLibrary={() => {}}
-        storyTitle="Story Library"
+        storyTitle="Archive"
       />
       <StoryLibrary
         stories={stories}

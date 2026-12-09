@@ -21,7 +21,8 @@ const StoryLibrary = ({
   error,
   pagination,
   loadingMore = false,
-  onFiltersChange
+  onFiltersChange,
+  totalStories = null
 }) => {
   // When the parent passes onFiltersChange, search/year/sort run on the server
   // (so they cover every story, not just the pages loaded so far)
@@ -179,8 +180,15 @@ const StoryLibrary = ({
     <div className="w-full px-6 pb-20">
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Your Stories</h1>
-          <p className="text-muted-foreground">Collection of your generated speculative fiction</p>
+          <h1 className="text-3xl font-bold tracking-tight">An Archive of Futures</h1>
+          {typeof totalStories === 'number' && totalStories > 0 ? (
+            <p className="text-muted-foreground">
+              <span className="text-primary font-semibold">{totalStories.toLocaleString('en-IN')}</span>{' '}
+              {totalStories === 1 ? 'future' : 'futures'} so far
+            </p>
+          ) : (
+            <p className="text-muted-foreground">Futures so far</p>
+          )}
         </div>
         
         <Button 

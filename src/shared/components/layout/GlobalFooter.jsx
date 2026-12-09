@@ -8,11 +8,11 @@ const GlobalFooter = () => {
       <div className="flex items-center justify-between px-4 sm:px-6 lg:px-8">
         <p className="text-left">
           Conceptualized by <a 
-            href="https://www.1377.co.in/" 
+            href="https://www.debanshubhaumik.com" 
             target="_blank" 
             rel="noopener noreferrer"
             className="text-primary hover:underline"
-          >13°77°</a> and developed in collaboration with <a 
+          >Debanshu Bhaumik</a> and developed in collaboration with <a 
             href="https://mathscapes.xyz" 
             target="_blank" 
             rel="noopener noreferrer"

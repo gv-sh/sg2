@@ -28,6 +28,7 @@ export const useGeneration = (
   const [pagination, setPagination] = useState(null);
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [totalStories, setTotalStories] = useState(null);
   const libraryFiltersRef = useRef({});
   const libraryRequestRef = useRef(0);
   const loadingMoreRef = useRef(false);
@@ -57,6 +58,9 @@ export const useGeneration = (
 
         // Cache a few unfiltered stories for offline fallback (no content or images)
         const hasFilters = activeFilters.search || activeFilters.year;
+        if (!hasFilters && response.pagination?.total !== undefined) {
+          setTotalStories(response.pagination.total);
+        }
         if (!hasFilters) {
           try {
             const minimalStories = response.data.slice(0, 5).map(story => ({
@@ -423,6 +427,7 @@ export const useGeneration = (
     loadMoreStories,
     pagination,
     libraryLoading,
-    loadingMore
+    loadingMore,
+    totalStories
   };
 };

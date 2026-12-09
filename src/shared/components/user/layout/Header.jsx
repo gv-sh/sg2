@@ -10,7 +10,7 @@ const Header = ({ onShowTour }) => {
 
   const menuItems = [
     { name: 'Home', path: '/', icon: <Home className="h-4 w-4" /> },
-    { name: 'Story Library', path: '/library', icon: <Library className="h-4 w-4" /> },
+    { name: 'Archive', path: '/library', icon: <Library className="h-4 w-4" /> },
     { name: 'Create Story', path: '/parameters', icon: <Sliders className="h-4 w-4" /> },
     { name: 'About', path: '/about', icon: <Info className="h-4 w-4" /> },
   ];

@@ -57,7 +57,7 @@ const StoryView = ({
   </>
 );
 
-const LibraryView = ({ stories, setActiveStory, handleCreateNew, highlightedStoryId, loading, loadingMore, error, storyTitle, pagination, onLoadMore, onRefresh, onFiltersChange }) => (
+const LibraryView = ({ stories, setActiveStory, handleCreateNew, highlightedStoryId, loading, loadingMore, error, storyTitle, pagination, onLoadMore, onRefresh, onFiltersChange, totalStories }) => (
   <>
     <GenerationControls
       onBackToLibrary={() => {}}
@@ -75,6 +75,7 @@ const LibraryView = ({ stories, setActiveStory, handleCreateNew, highlightedStor
       onLoadMore={onLoadMore}
       onRefresh={onRefresh}
       onFiltersChange={onFiltersChange}
+      totalStories={totalStories}
     />
   </>
 );
@@ -111,7 +112,8 @@ const Generation = ({
     loadMoreStories,
     pagination,
     libraryLoading,
-    loadingMore
+    loadingMore,
+    totalStories
   } = useGeneration(
     selectedParameters,
     setSelectedParameters,
@@ -343,11 +345,12 @@ const Generation = ({
         loading={libraryLoading}
         loadingMore={loadingMore}
         error={error}
-        storyTitle="Story Library"
+        storyTitle="Archive"
         pagination={pagination}
         onLoadMore={loadMoreStories}
         onRefresh={() => loadStories()}
         onFiltersChange={loadStories}
+        totalStories={totalStories}
       />
     </div>
   );

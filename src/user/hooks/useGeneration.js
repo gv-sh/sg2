@@ -29,6 +29,8 @@ export const useGeneration = (
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [totalStories, setTotalStories] = useState(null);
+  // Staged generation screen: { stage: 'scene' | 'writing' | 'story_ready', scene, year, choices }
+  const [generationProgress, setGenerationProgress] = useState(null);
   const libraryFiltersRef = useRef({});
   const libraryRequestRef = useRef(0);
   const loadingMoreRef = useRef(false);
@@ -194,16 +196,24 @@ export const useGeneration = (
       return null;
     }
 
+    // Short labels of what the visitor chose, shown while the story is made
+    const humanize = (id) => String(id).split('-').slice(-2).join(' ').replace(/\b\w/g, c => c.toUpperCase());
+    const choices = Array.isArray(paramsToUse)
+      ? paramsToUse.map(p => p.name || p.label || humanize(p.id)).filter(Boolean)
+      : Object.values(parameterValues).flatMap(group => Object.keys(group || {}).map(humanize));
+
     try {
       setLoading(true);
+      setGenerationProgress({ stage: 'scene', scene: null, palette: [], year: yearToUse, choices, parameterValues });
 
-      // Make API call
+      // Make API call (scene first; resolves when the story text is saved)
       const response = await generateContent(
         parameterValues,
         Object.keys(parameterValues),
         'combined',
         yearToUse,
-        null
+        null,
+        (progress) => setGenerationProgress(prev => ({ ...(prev || {}), ...progress }))
       );
 
       if (response.success) {
@@ -246,6 +256,7 @@ export const useGeneration = (
 
         console.log('Setting story with ID:', newStory.id); // DEBUG
         newStoryId = newStory.id;
+        setGenerationProgress(prev => ({ ...(prev || {}), stage: 'story_ready', storyId: newStory.id }));
         setLastGeneratedStoryId(newStoryId);
         setActiveStory(newStory);
 
@@ -428,6 +439,7 @@ export const useGeneration = (
     pagination,
     libraryLoading,
     loadingMore,
-    totalStories
+    totalStories,
+    generationProgress
   };
 };

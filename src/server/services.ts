@@ -627,6 +627,16 @@ class DataService {
     return { items, total: countRow?.total || 0 };
   }
 
+  /** Position of a story in the archive, counting from the oldest (1 = first story ever). */
+  async getArchiveNumber(id: string): Promise<number | null> {
+    const row = await this.get(
+      `SELECT COUNT(*) AS n FROM generated_content
+       WHERE created_at <= (SELECT created_at FROM generated_content WHERE id = ?)`,
+      [id]
+    );
+    return row?.n || null;
+  }
+
   async getThumbnailData(id: string): Promise<{ thumbnail: Buffer | null; original: Buffer | null; format: string | null } | null> {
     const row = await this.get(
       'SELECT image_thumbnail, image_blob, image_format FROM generated_content WHERE id = ?',
@@ -634,6 +644,41 @@ class DataService {
     );
     if (!row) return null;
     return { thumbnail: row.image_thumbnail || null, original: row.image_blob || null, format: row.image_format || null };
+  }
+
+  /** Merge keys into a story's metadata JSON (used for imageStatus, scene, etc.). */
+  async mergeContentMetadata(id: string, updates: Record<string, any>): Promise<void> {
+    const row = await this.get('SELECT metadata FROM generated_content WHERE id = ?', [id]);
+    if (!row) throw boom.notFound(`Content with id ${id} not found`);
+    let metadata: Record<string, any> = {};
+    try { metadata = row.metadata ? JSON.parse(row.metadata) : {}; } catch { metadata = {}; }
+    await this.run('UPDATE generated_content SET metadata = ? WHERE id = ?', [
+      JSON.stringify({ ...metadata, ...updates }),
+      id
+    ]);
+  }
+
+  /** Attach a finished image (and its thumbnail) to a story saved earlier without one. */
+  async attachImage(
+    id: string,
+    image: { buffer: Buffer; format: string; thumbnail?: Buffer | null },
+    metadataUpdates: Record<string, any> = {}
+  ): Promise<void> {
+    await this.run(
+      `UPDATE generated_content
+         SET image_blob = ?, image_format = ?, image_size_bytes = ?,
+             image_thumbnail = ?, thumbnail_size_bytes = ?
+       WHERE id = ?`,
+      [
+        image.buffer,
+        image.format || 'png',
+        image.buffer.length,
+        image.thumbnail || null,
+        image.thumbnail ? image.thumbnail.length : 0,
+        id
+      ]
+    );
+    await this.mergeContentMetadata(id, metadataUpdates);
   }
 
   async saveThumbnail(id: string, thumbnail: Buffer): Promise<void> {
@@ -1153,6 +1198,192 @@ class AIService {
     };
   }
 
+  // ==================== SCENE-FIRST GENERATION ====================
+  // Used by the staged kiosk flow: a short scene is written first, then the story
+  // and the image are made in parallel from that scene so they match.
+
+  private async loadParamDefs(): Promise<Record<string, any>> {
+    try {
+      const allParams = await dataService.getParameters();
+      return Object.fromEntries(allParams.map((p: any) => [String(p.id).trim(), p]));
+    } catch {
+      return {};
+    }
+  }
+
+  private async chatCompletion(
+    fictionConfig: any,
+    userPrompt: string,
+    overrides: { maxTokens?: number; temperature?: number } = {}
+  ): Promise<{ content: string; model: string; tokens: number }> {
+    const response: AxiosResponse<OpenAIChatResponse['data']> = await axios.post(
+      `${this.baseUrl}/chat/completions`,
+      {
+        model: fictionConfig.model,
+        messages: [
+          { role: 'system', content: fictionConfig.parameters.systemPrompt },
+          { role: 'user', content: userPrompt }
+        ],
+        temperature: overrides.temperature ?? fictionConfig.parameters.temperature,
+        max_tokens: overrides.maxTokens ?? fictionConfig.parameters.maxTokens
+      },
+      { headers: { Authorization: `Bearer ${this.apiKey}` } }
+    );
+    return {
+      content: response.data.choices[0].message.content || '',
+      model: response.data.model,
+      tokens: response.data.usage?.total_tokens || 0
+    };
+  }
+
+  /**
+   * Write the story's central scene: one or two concrete sentences that both
+   * the story and the image will be built from. Returns null if it fails, so
+   * the caller can fall back to the story-then-image order.
+   */
+  async generateScene(
+    parameters: AIGenerationParameters,
+    year: number | null
+  ): Promise<{ scene: string; palette: string[] } | null> {
+    if (!this.isConfigured) throw boom.internal('OpenAI API key not configured');
+    const fictionConfig = await this.getAISettingsConfig('fiction');
+    const paramDefs = await this.loadParamDefs();
+    const worldPrompt = this.buildFictionPrompt(parameters, year, fictionConfig.parameters.defaultStoryLength, paramDefs);
+
+    const scenePrompt = `${worldPrompt}
+
+Do not write the story yet. First, describe the single central scene this story will be built around, and the colours of its light.
+Reply with JSON only, in exactly this shape: {"scene": "...", "palette": ["#rrggbb", "#rrggbb", "#rrggbb", "#rrggbb", "#rrggbb"]}
+- scene: one or two sentences, at most 45 words: where it is (a specific real place), the time of day, who is there, what is happening in that moment, and one striking visual detail. Plain present tense. No title, no character names.
+- palette: five hex colours for this scene's light and mood, from the sky or brightest area down to the darkest shadows.`;
+
+    try {
+      const started = Date.now();
+      const result = await this.chatCompletion(fictionConfig, scenePrompt, { maxTokens: 200 });
+      const parsed = this.parseSceneReply(result.content);
+      console.log(`[timing] scene ${Date.now() - started} ms`);
+      return parsed;
+    } catch (error: any) {
+      console.warn('Scene generation failed, falling back to story-first:', error.response?.data || error.message);
+      return null;
+    }
+  }
+
+  /** Read the scene step's JSON reply. Tolerates code fences or plain text; palette may come back empty. */
+  private parseSceneReply(raw: string): { scene: string; palette: string[] } | null {
+    const text = (raw || '').replace(/```(?:json)?/gi, '').trim();
+    let scene = '';
+    let palette: string[] = [];
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try {
+        const data = JSON.parse(jsonMatch[0]);
+        scene = typeof data.scene === 'string' ? data.scene : '';
+        palette = Array.isArray(data.palette) ? data.palette : [];
+      } catch {
+        // fall through to plain text
+      }
+    }
+    if (!scene && !jsonMatch) scene = text;
+    scene = scene.replace(/\s+/g, ' ').replace(/^["'\s]+|["'\s]+$/g, '').trim();
+    palette = palette
+      .map(c => String(c).trim().toLowerCase())
+      .filter(c => /^#[0-9a-f]{6}$/.test(c))
+      .slice(0, 5);
+    if (scene.length <= 10) return null;
+    return { scene, palette };
+  }
+
+  /** Write the story text. When a scene is given, the story is built around it. */
+  async generateStoryText(
+    parameters: AIGenerationParameters,
+    year: number | null,
+    scene: string | null
+  ): Promise<{ title: string; content: string; wordCount: number; metadata: { model: string; tokens: number } }> {
+    if (!this.isConfigured) throw boom.internal('OpenAI API key not configured');
+    const fictionConfig = await this.getAISettingsConfig('fiction');
+    const paramDefs = await this.loadParamDefs();
+    let prompt = this.buildFictionPrompt(parameters, year, fictionConfig.parameters.defaultStoryLength, paramDefs);
+    if (scene) {
+      prompt += `
+
+CENTRAL SCENE (an image of this exact moment will accompany the story):
+${scene}
+Build the story around this scene. Keep its place, its people and this moment consistent with the description, and make it the heart of the story.`;
+    }
+
+    const started = Date.now();
+    try {
+      const result = await this.chatCompletion(fictionConfig, prompt);
+      const content = this.removeTitle(result.content);
+      console.log(`[timing] story ${Date.now() - started} ms`);
+      return {
+        title: this.extractTitle(result.content),
+        content,
+        wordCount: content.split(/\s+/).length,
+        metadata: { model: result.model, tokens: result.tokens }
+      };
+    } catch (error: any) {
+      console.error('Story generation failed:', error.response?.data || error.message);
+      throw boom.internal('Fiction generation failed', error);
+    }
+  }
+
+  /** Make the image from a scene (or from story text when no scene is available). */
+  async generateImageFrom(
+    year: number | null,
+    sourceText: string,
+    kind: 'scene' | 'story',
+    palette: string[] = []
+  ): Promise<{ buffer: Buffer; format: string; size: number; metadata: { model: string; prompt: string; originalSize: number } }> {
+    if (!this.isConfigured) throw boom.internal('OpenAI API key not configured');
+    const imageConfig = await this.getAISettingsConfig('image');
+    const imagePrompt = this.buildImagePrompt(year, sourceText, imageConfig.parameters.promptSuffix, kind, palette);
+
+    const requestPayload: any = {
+      model: imageConfig.model,
+      prompt: imagePrompt.substring(0, 4000),
+      size: imageConfig.parameters.size,
+      n: 1
+    };
+    if (imageConfig.parameters.quality) {
+      if (imageConfig.model === 'dall-e-3' || imageConfig.model.startsWith('gpt-image')) {
+        requestPayload.quality = imageConfig.parameters.quality;
+      }
+    }
+
+    const started = Date.now();
+    try {
+      const imageResponse: AxiosResponse<OpenAIImageResponse['data']> = await axios.post(
+        `${this.baseUrl}/images/generations`,
+        requestPayload,
+        { headers: { Authorization: `Bearer ${this.apiKey}` } }
+      );
+      const imageItem: any = imageResponse.data.data[0];
+      let imageData: { buffer: Buffer; format: string; size: number };
+      if (imageItem.url) {
+        imageData = await this.downloadImage(imageItem.url);
+      } else if (imageItem.b64_json) {
+        const buffer = Buffer.from(imageItem.b64_json, 'base64');
+        imageData = { buffer, format: 'png', size: buffer.length };
+      } else {
+        throw new Error('No image URL or base64 data in OpenAI response');
+      }
+      console.log(`[timing] image ${Date.now() - started} ms`);
+      return {
+        ...imageData,
+        metadata: {
+          model: imageConfig.model,
+          prompt: imagePrompt.substring(0, 100) + '...',
+          originalSize: imageData.size
+        }
+      };
+    } catch (error: any) {
+      console.error('Image generation failed:', error.response?.data || error.message);
+      throw boom.internal('Image generation failed', error);
+    }
+  }
+
   // private buildFictionPrompt(parameters: AIGenerationParameters, year: number | null, wordLimit: number): string {
   //   let prompt = 'Create a compelling speculative fiction story with the following elements:\n\n';
 
@@ -1315,13 +1546,23 @@ class AIService {
     return String(value);
   }
 
-  private buildImagePrompt(year: number | null, generatedText: string | null, promptSuffix: string): string {
-    let prompt = 'Create a single illustration for this story.';
+  private buildImagePrompt(
+    year: number | null,
+    generatedText: string | null,
+    promptSuffix: string,
+    kind: 'story' | 'scene' = 'story',
+    palette: string[] = []
+  ): string {
+    let prompt = 'Create a single image for this story.';
     if (generatedText) {
-      const storyExcerpt = generatedText.replace(/\s+/g, ' ').trim().substring(0, 2000);
-      prompt += ` STORY: "${storyExcerpt}"`;
+      const excerpt = generatedText.replace(/\s+/g, ' ').trim().substring(0, 2000);
+      prompt += kind === 'scene' ? ` SCENE: "${excerpt}"` : ` STORY: "${excerpt}"`;
     }
     if (year) prompt += ` The scene is set in the year ${year}.`;
+    if (palette.length) {
+      // A gentle guide so the picture lands near the colours shown while it was being made
+      prompt += ` Let the light and colour lean towards this palette: ${palette.join(', ')}. The scene itself comes first; treat the palette as a soft guide, not a filter.`;
+    }
     prompt += ` ${promptSuffix}`;
     return prompt;
   }

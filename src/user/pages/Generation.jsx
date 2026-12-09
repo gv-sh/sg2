@@ -1,9 +1,9 @@
 // src/pages/Generation.jsx
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import StoryLibrary from '../../shared/components/user/stories/StoryLibrary';
 import StoryViewer from '../../shared/components/user/stories/StoryViewer';
-import StoryGenerator from '../../shared/components/user/stories/StoryGenerator';
+import GenerationReveal from '../../shared/components/user/stories/GenerationReveal';
 import GenerationControls from '../../shared/components/user/generation/GenerationControls';
 import { useGeneration } from '../hooks/useGeneration';
 import { fetchStoryById } from '../services/api';
@@ -11,22 +11,9 @@ import { Alert, AlertDescription } from '../../shared/components/ui/alert.tsx';
 import { RefreshCw, AlertTriangle } from 'lucide-react';
 
 // Separate view components
-const GeneratingView = ({ loading, error, showRecoveryBanner, onGenerationComplete, handleBackToLibrary, story, onInstagramShareComplete }) => (
-  <>
-    <GenerationControls
-      activeStory={story}
-      onBackToLibrary={handleBackToLibrary}
-      storyTitle={story ? story.title : "Generating..."}
-    />
-    <StoryGenerator
-      loading={loading}
-      error={error}
-      showRecoveryBanner={showRecoveryBanner}
-      onGenerationComplete={onGenerationComplete}
-      story={story}
-      onInstagramShareComplete={onInstagramShareComplete}
-    />
-  </>
+// Staged waiting screen (scene first). Instagram posting is no longer part of this flow.
+const GeneratingView = ({ error, progress }) => (
+  <GenerationReveal progress={progress} error={error} />
 );
 
 const StoryView = ({ 
@@ -105,7 +92,6 @@ const Generation = ({
     activeStory,
     setActiveStory,
     storyTitle,
-    showRecoveryBanner,
     highlightedStoryId,
     regenerateStory,
     loadStories,
@@ -113,7 +99,8 @@ const Generation = ({
     pagination,
     libraryLoading,
     loadingMore,
-    totalStories
+    totalStories,
+    generationProgress
   } = useGeneration(
     selectedParameters,
     setSelectedParameters,
@@ -190,14 +177,10 @@ const Generation = ({
     }
   }, [viewMode, location.pathname, storyId, stories, activeStory, setActiveStory]);
 
-  // Watch for generation completion - only navigate after Instagram is done
+  // When the story text is ready, open it. The image keeps painting on the story page.
   useEffect(() => {
-    // Only navigate if:
-    // 1. Story generation is complete (!loading && activeStory)
-    // 2. We're still on the generating page
-    // 3. Instagram flow is fully completed (instagramCompleted)
-    if (!loading && activeStory && instagramCompleted && (location.pathname === '/generating' || viewMode === 'generating')) {
-      console.log('Both story and Instagram completed, navigating to story view');
+    const storyReady = generationProgress?.stage === 'story_ready' && generationProgress?.storyId === activeStory?.id;
+    if (!loading && activeStory && storyReady && (location.pathname === '/generating' || viewMode === 'generating')) {
       
       // Check if we're regenerating a story
       const regeneratingStoryId = sessionStorage.getItem('specgen-regenerating-story-id');
@@ -210,25 +193,7 @@ const Generation = ({
       // Navigate to story page with all data ready
       navigate(`/story?id=${activeStory.id}`);
     }
-  }, [loading, activeStory, instagramCompleted, location.pathname, navigate, viewMode]);
-
-  // Handle generation completion
-  const onGenerationComplete = () => {
-    setGenerationInProgress(false);
-    // The navigate happens in the useEffect above when loading completes
-  };
-
-  // Handle Instagram share completion
-  const handleInstagramShareComplete = (shareResult) => {
-    console.log('Instagram share completed in generation view:', shareResult);
-    setInstagramData(shareResult);
-    
-    // Mark Instagram flow as completed when handle dialog is done OR Instagram fails/disabled
-    if ((shareResult.handleSubmitted !== undefined && shareResult.shared) || shareResult.rateLimited || shareResult.instagramFailed || shareResult.instagramDisabled) {
-      setInstagramCompleted(true);
-      console.log('Instagram flow fully completed, ready for navigation');
-    }
-  };
+  }, [loading, activeStory, generationProgress, location.pathname, navigate, viewMode]);
 
   // Determine which view to show
   const determineViewMode = () => {
@@ -249,17 +214,43 @@ const Generation = ({
   
   const currentViewMode = determineViewMode();
 
+  // While generating, the story page itself is shown with a draft that fills in as the scene,
+  // the story and the image arrive. It's the same component as the finished story page, so
+  // nothing reloads or jumps when the real story takes over.
+  const draftStory = useMemo(() => ({
+    id: undefined,
+    isDraft: true,
+    title: null,
+    year: generationProgress?.year ?? null,
+    content: '',
+    parameterValues: generationProgress?.parameterValues || {},
+    metadata: {
+      scene: generationProgress?.scene || null,
+      palette: generationProgress?.palette || [],
+      imageStatus: 'pending'
+    }
+  }), [generationProgress?.year, generationProgress?.parameterValues, generationProgress?.scene, generationProgress?.palette]);
+  const generatedStoryReady = Boolean(activeStory && generationProgress?.storyId === activeStory.id);
+
   if (currentViewMode === 'generating') {
+    if (error) {
+      return (
+        <div className="bg-card rounded-md h-full overflow-auto">
+          <GeneratingView error={error} progress={generationProgress} />
+        </div>
+      );
+    }
     return (
       <div className="bg-card rounded-md h-full overflow-auto">
-        <GeneratingView
-          loading={loading}
-          error={error}
-          showRecoveryBanner={showRecoveryBanner}
-          onGenerationComplete={onGenerationComplete}
+        <StoryView
+          activeStory={generatedStoryReady ? activeStory : draftStory}
+          generatedContent={null}
+          storyTitle="Imagining…"
           handleBackToLibrary={handleBackToLibrary}
-          story={activeStory}
-          onInstagramShareComplete={handleInstagramShareComplete}
+          regenerateStory={regenerateStory}
+          handleCreateNew={handleCreateNew}
+          loading={loading}
+          instagramData={null}
         />
       </div>
     );

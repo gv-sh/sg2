@@ -8,6 +8,7 @@ import { z } from 'zod';
 import sharp from 'sharp';
 
 import { dataService, aiService } from '../services.js';
+import { startGenerationJob, getGenerationJob, regenerateImageForStory } from '../generationJobs.js';
 import {
   generationRequestSchema,
   contentUpdateSchema,
@@ -62,6 +63,66 @@ function toContentApiData(content: any): ContentApiData {
 }
 
 // ==================== CONTENT GENERATION ====================
+
+// ==================== SCENE-FIRST (STAGED) GENERATION ====================
+// Used by the kiosk flow: returns a short scene in a few seconds, then the story
+// and image are made in the background. The page polls the job until the story
+// is saved, then follows the story by id until its image is ready.
+
+router.post('/generate/start', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!aiService.isConfigured) {
+      return next(boom.internal('OpenAI API key not configured'));
+    }
+    const validatedData = generationRequestSchema.parse(req.body);
+    const job = await startGenerationJob(validatedData.parameters, validatedData.year ?? null);
+    res.status(202).json({
+      success: true,
+      message: 'Generation started',
+      data: { jobId: job.id, status: job.status, scene: job.scene, palette: job.palette, year: job.year }
+    });
+  } catch (error: any) {
+    if (error.name === 'ZodError') {
+      return next(boom.badRequest('Validation failed', error.errors));
+    }
+    next(boom.internal('Failed to start generation', error));
+  }
+});
+
+router.get('/generate/status/:jobId', (req: Request, res: Response, next: NextFunction) => {
+  const job = getGenerationJob(req.params.jobId);
+  if (!job) {
+    return next(boom.notFound('Generation job not found or expired'));
+  }
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    success: true,
+    message: 'Generation status',
+    data: {
+      jobId: job.id,
+      status: job.status,
+      scene: job.scene,
+      palette: job.palette,
+      year: job.year,
+      image: job.image,
+      error: job.error,
+      story: job.story ? toContentApiData(job.story) : null
+    }
+  });
+});
+
+router.post('/:id/image', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!aiService.isConfigured) {
+      return next(boom.internal('OpenAI API key not configured'));
+    }
+    const updated = await regenerateImageForStory(req.params.id);
+    res.json({ success: true, message: 'Image generated', data: toContentApiData(updated) });
+  } catch (error: any) {
+    if (error.isBoom && error.output?.statusCode === 404) return next(error);
+    next(boom.internal('Image generation failed', error));
+  }
+});
 
 /**
  * @swagger
@@ -598,10 +659,12 @@ router.get('/:id', async (req: TypedRequestParams<IdParamSchema>, res: Response<
       return next(boom.notFound(`Content with ID ${id} not found`));
     }
     
+    const archiveNumber = await dataService.getArchiveNumber(id).catch(() => null);
+
     res.json({
       success: true,
       message: 'Content retrieved successfully',
-      data: toContentApiData(content),
+      data: { ...toContentApiData(content), archive_number: archiveNumber } as any,
       meta: {
         timestamp: new Date().toISOString()
       }

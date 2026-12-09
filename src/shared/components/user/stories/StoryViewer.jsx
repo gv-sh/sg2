@@ -1,5 +1,5 @@
 // src/components/stories/StoryViewer.jsx
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '../../ui/button.tsx';
 import {
   Calendar,
@@ -16,6 +16,9 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import ReactDOM from 'react-dom/client';
 import QRCode from 'qrcode';
+import { fetchStoryById, regenerateStoryImage } from '#user/services/api.js';
+import { PixelField, DevelopImage, prefersReducedMotion, NEUTRAL_PALETTE } from './HeroEffects.jsx';
+import { shapeStory, renderStoryText } from './storyText.jsx';
 
 // Format date helper function (moved outside component for reuse in PDF generation)
 const formatDate = (dateString) => {
@@ -180,8 +183,76 @@ const StoryViewer = ({
     return null;
   };
 
+  // The image may still be painting when the story opens (scene-first flow).
+  // Keep a live copy of the story and check back until the image is attached.
+  const [liveStory, setLiveStory] = useState(story);
+  const [imageWaitExpired, setImageWaitExpired] = useState(false);
+  const [retryingImage, setRetryingImage] = useState(false);
+  const [loadedImageSrc, setLoadedImageSrc] = useState(null);
+
+  useEffect(() => {
+    setLiveStory(story);
+    setImageWaitExpired(false);
+  }, [story]);
+
+  const imageStatus = liveStory?.metadata?.imageStatus;
+  const hasImage = Boolean(getStoryImage(liveStory));
+  // 'ready' without an image URL happens when the image finished just before the story opened:
+  // treat it like pending so the page fetches the URL
+  const awaitingImage = imageStatus === 'pending' || imageStatus === 'ready';
+  const imagePending = !hasImage && (retryingImage || (awaitingImage && !imageWaitExpired));
+  const imageFailed = !hasImage && !imagePending && (imageStatus === 'failed' || (imageStatus === 'pending' && imageWaitExpired));
+
+  useEffect(() => {
+    if (!liveStory?.id || hasImage || !awaitingImage || retryingImage) return undefined;
+    let cancelled = false;
+    const startedAt = Date.now();
+    const timer = setInterval(async () => {
+      if (Date.now() - startedAt > 3 * 60 * 1000) {
+        clearInterval(timer);
+        if (!cancelled) setImageWaitExpired(true);
+        return;
+      }
+      try {
+        const updated = await fetchStoryById(liveStory.id);
+        if (cancelled) return;
+        if (updated.image_original_url || updated.metadata?.imageStatus === 'failed') {
+          clearInterval(timer);
+          setLiveStory(prev => ({ ...prev, ...updated }));
+        }
+      } catch {
+        // keep trying until the time limit
+      }
+    }, 3000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [liveStory?.id, hasImage, awaitingImage, retryingImage]);
+
+  const handleRetryImage = async () => {
+    if (!liveStory?.id || retryingImage) return;
+    setRetryingImage(true);
+    setImageWaitExpired(false);
+    try {
+      const updated = await regenerateStoryImage(liveStory.id);
+      // New query string so the browser doesn't reuse a failed earlier request
+      setLiveStory(prev => ({
+        ...prev,
+        ...updated,
+        image_original_url: updated.image_original_url ? `${updated.image_original_url}?v=${Date.now()}` : undefined
+      }));
+    } catch (error) {
+      console.error('Image retry failed:', error);
+      setLiveStory(prev => ({ ...prev, metadata: { ...(prev?.metadata || {}), imageStatus: 'failed' } }));
+    } finally {
+      setRetryingImage(false);
+    }
+  };
+
   // Get the image source
-  const imageSource = getStoryImage(story);
+  const imageSource = getStoryImage(liveStory);
+
 
   // Wrapper function for download with loading state
   const handleDownload = async () => {
@@ -277,285 +348,281 @@ const StoryViewer = ({
   };
 
 
+  // ---- Layout A: image as hero ----
+
+  // Short labels for what the visitor chose (string values read best; otherwise the parameter name)
+  const humanizeId = (id) => String(id).split('-').slice(-2).join(' ').replace(/\b\w/g, c => c.toUpperCase());
+  const choiceChips = (() => {
+    const chips = [];
+    Object.values(liveStory?.parameterValues || {}).forEach(group => {
+      if (!group || typeof group !== 'object') return;
+      Object.entries(group).forEach(([key, value]) => {
+        if (typeof value === 'string' && value.trim()) chips.push(value.trim());
+        else if (key && key !== 'undefined') chips.push(humanizeId(key));
+      });
+    });
+    return [...new Set(chips)].slice(0, 6);
+  })();
+
+  const scene = liveStory?.metadata?.scene;
+  const palette = Array.isArray(liveStory?.metadata?.palette) ? liveStory.metadata.palette : null;
+  const storyBlocks = shapeStory(contentParagraphs.filter(p => !p.includes('**Title:')));
+
+  // The image "develops" (blocks to sharp) only when it arrives while the visitor is watching.
+  // Stories opened from the Archive just fade in.
+  const sawPendingRef = useRef(false);
+  if (imagePending) sawPendingRef.current = true;
+  const [developState, setDevelopState] = useState('idle'); // idle | running | done
+  useEffect(() => {
+    if (imageSource && sawPendingRef.current && developState === 'idle') {
+      setDevelopState(prefersReducedMotion() ? 'done' : 'running');
+    }
+  }, [imageSource, developState]);
+  // A different story: start fresh. Going from the draft (no id yet) to the real story is the
+  // same story, so the pixel field and develop effect carry on.
+  const previousIdRef = useRef(liveStory?.id);
+  useEffect(() => {
+    const previous = previousIdRef.current;
+    previousIdRef.current = liveStory?.id;
+    if (previous && liveStory?.id && previous !== liveStory.id) {
+      sawPendingRef.current = false;
+      setDevelopState('idle');
+    }
+  }, [liveStory?.id]);
+  const isDraft = Boolean(liveStory?.isDraft) || !liveStory?.id;
+  const fieldPalette = isDraft && !scene ? NEUTRAL_PALETTE : palette;
+  const developing = developState === 'running';
+  const showPixelField = imagePending || developing;
+  const archiveNumber = liveStory?.archiveNumber;
+
+  // Fetch the story once for its archive number (not included when it arrives from generation)
+  useEffect(() => {
+    if (!liveStory?.id || liveStory?.archiveNumber) return undefined;
+    let cancelled = false;
+    fetchStoryById(liveStory.id)
+      .then(updated => {
+        if (!cancelled && updated?.archiveNumber) {
+          setLiveStory(prev => ({ ...prev, archiveNumber: updated.archiveNumber }));
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [liveStory?.id, liveStory?.archiveNumber]);
+
+  // QR code so visitors can take the story home on their phone
+  const [storyQr, setStoryQr] = useState(null);
+  useEffect(() => {
+    if (!liveStory?.id) return undefined;
+    let cancelled = false;
+    generateQRCode(`${window.location.origin}/story?id=${liveStory.id}`).then(url => {
+      if (!cancelled) setStoryQr(url);
+    });
+    return () => { cancelled = true; };
+  }, [liveStory?.id]);
+
   return (
-    <div className="2xl:w-1/2 xl:w-1/2 max-w-screen-2xl mx-auto h-full flex flex-col" id={'jsx-template'}>
-      {/* Header */}
-      <header className="py-6 border-b">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-4xl font-bold tracking-tight mb-2">{story.title}</h1>
-            <div className="flex items-center text-muted-foreground">
-              {/* Only year here, not date */}
-              <span>Year {story.year}</span>
+    <div className="w-full h-full flex flex-col pb-24" id={'jsx-template'}>
+      {/* Hero: the image, with year and title over its lower edge */}
+      <section className="relative w-full shrink-0 aspect-[3/2] max-h-[85vh] min-h-[420px] overflow-hidden rounded-md bg-muted">
+        {showPixelField && (
+          <PixelField palette={fieldPalette} className="absolute inset-0 w-full h-full" />
+        )}
+
+        {developing && imageSource && (
+          <DevelopImage
+            src={imageSource}
+            onDone={() => setDevelopState('done')}
+            className="absolute inset-0 w-full h-full"
+          />
+        )}
+
+        {imageSource && (
+          <img
+            src={imageSource}
+            alt={story.title}
+            onLoad={() => setLoadedImageSrc(imageSource)}
+            className={`absolute inset-0 w-full h-full object-cover transition-opacity ${developState === 'done' ? 'duration-300' : 'duration-1000'} ${loadedImageSrc === imageSource && !developing ? 'opacity-100' : 'opacity-0'}`}
+            onError={(e) => {
+              console.error("Story image failed to load:", imageSource);
+              e.target.style.display = 'none';
+            }}
+          />
+        )}
+
+        {imagePending && (
+          <>
+            {/* Dark fade across the top so the words stay readable on bright pixels */}
+            <div
+              className="absolute inset-x-0 top-0 h-[50%] pointer-events-none"
+              style={{ background: 'linear-gradient(to bottom, rgba(10,10,10,0.78) 0%, rgba(10,10,10,0.45) 50%, rgba(10,10,10,0) 100%)' }}
+            />
+            <div className="absolute top-8 md:top-16 left-6 md:left-16 lg:left-28 right-6 md:right-[22%] flex flex-col gap-5" role="status">
+              <span className="self-start flex items-center gap-3 rounded-full bg-black/60 backdrop-blur-sm px-4 py-2 text-sm md:text-base text-primary">
+                <span className="h-2 w-2 rounded-full bg-primary animate-pulse" aria-hidden="true" />
+                {scene
+                  ? `A glimpse of ${liveStory?.year || 'the future'} is coming into focus…`
+                  : 'Imagining the scene…'}
+              </span>
+              {scene && (
+                <p className="m-0 text-xl md:text-3xl leading-snug italic text-white" style={{ textShadow: '0 2px 18px rgba(0,0,0,0.6)' }}>
+                  {scene}
+                </p>
+              )}
             </div>
-          </div>
+          </>
+        )}
 
-          <div className="flex space-x-2">
-            {/* <Button
-              variant="outline"
-              size="sm"
-              onClick={handleRegenerateClick}
-              disabled={loading}
-            >
-              <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-              Regenerate
-            </Button> */}
-            {/* <Button
-              variant="outline"
-              size="sm"
-              onClick={onCreateNew}
-            >
-              <PlusCircle className="h-4 w-4 mr-2" />
-              Create New Story
-            </Button> */}
+        {imageFailed && (
+          <div className="absolute top-6 right-6 flex items-center gap-3 rounded-md bg-background/80 px-4 py-3">
+            <span className="text-sm text-muted-foreground">The image couldn't be made.</span>
+            <Button variant="outline" size="sm" onClick={handleRetryImage}>
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Try again
+            </Button>
           </div>
-        </div>
-      </header>
+        )}
 
-      <div className="py-8">
-        <div className="prose prose-lg w-full mx-auto">
-          {imageSource && (
-            <div className="mb-8 not-prose">
-              <img
-                src={imageSource}
-                alt={story.title}
-                className="w-full h-auto rounded-lg"
-                onError={(e) => {
-                  console.error("Story image failed to load:", imageSource);
-                  e.target.onerror = null;
-                  e.target.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>';
-                }}
-              />
+        <div
+          className="absolute inset-x-0 bottom-0 h-[70%] pointer-events-none"
+          style={{ background: 'linear-gradient(to top, hsl(var(--card)) 0%, hsl(var(--card) / 0.85) 35%, hsl(var(--card) / 0) 100%)' }}
+        />
+
+        <div className="absolute inset-x-0 bottom-0 px-6 md:px-16 lg:px-28 pb-10 md:pb-14 flex flex-col gap-4">
+          {liveStory?.title ? (
+            <>
+              {archiveNumber && (
+                <span className="text-xs md:text-sm uppercase tracking-[0.18em] text-foreground/80">
+                  Story #{archiveNumber} in the Archive
+                </span>
+              )}
+              <div className="flex flex-wrap items-baseline gap-x-7 gap-y-2">
+                {liveStory?.year && (
+                  <span className="text-6xl md:text-8xl font-extrabold leading-none text-primary">{liveStory.year}</span>
+                )}
+                <h1 className="m-0 text-4xl md:text-6xl font-extrabold leading-tight tracking-tight">{liveStory.title}</h1>
+              </div>
+            </>
+          ) : (
+            <>
+              <span className="text-xs md:text-sm uppercase tracking-[0.18em] text-foreground/80">Imagining</span>
+              <span className="text-6xl md:text-8xl font-extrabold leading-none text-primary">
+                {liveStory?.year || ''}<span className="animate-pulse">…</span>
+              </span>
+            </>
+          )}
+          {choiceChips.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {choiceChips.map(chip => (
+                <span key={chip} className="rounded-full border border-border bg-background/40 px-3 py-1 text-sm text-foreground/80">
+                  {chip}
+                </span>
+              ))}
             </div>
           )}
-
-          {contentParagraphs.map((paragraph, index) => {
-            // Skip title paragraphs
-            if (paragraph.includes('**Title:')) {
-              return null;
-            }
-            return (
-              <p key={index} className=" text-sm/8  mb-4">{paragraph}</p>
-            );
-          })}
         </div>
-      </div>
+      </section>
 
-      {/* Instagram Status Section */}
-      {(instagramData?.shared || instagramData?.rateLimited || instagramData?.instagramFailed) && (
-        <div className="w-full mx-auto mt-6 mb-4">
-          <div className={`rounded-lg p-4 border ${instagramData?.shared
-            ? 'bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/20 dark:to-pink-950/20 border-purple-200 dark:border-purple-800'
-            : instagramData?.instagramFailed
-              ? 'bg-gradient-to-r from-red-50 to-red-50 dark:from-red-950/20 dark:to-red-950/20 border-red-200 dark:border-red-800'
-              : 'bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/20 dark:to-orange-950/20 border-amber-200 dark:border-amber-800'
-            }`}>
-            <div className="flex items-start space-x-3">
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${instagramData?.shared
-                ? 'bg-gradient-to-r from-purple-500 to-pink-500'
-                : instagramData?.instagramFailed
-                  ? 'bg-gradient-to-r from-red-500 to-red-600'
-                  : 'bg-gradient-to-r from-amber-500 to-orange-500'
-                }`}>
-                <Instagram className="h-4 w-4 text-white" />
+      {/* The story: opening, pull quote, break mark, closing line */}
+      <main className="w-full max-w-[760px] mx-auto px-6 md:px-0 pt-14 text-lg leading-8 text-foreground/80">
+        {storyBlocks.length === 0 && isDraft && (
+          <div className="flex flex-col gap-4" aria-live="polite">
+            <span className="text-sm text-muted-foreground">{scene ? 'Writing the story…' : 'The story will appear here'}</span>
+            {['100%', '97%', '100%', '82%', '100%', '94%', '60%'].map((width, i) => (
+              <div key={i} className={`h-4 rounded bg-muted animate-pulse ${i === 4 ? 'mt-4' : ''}`} style={{ width }} />
+            ))}
+          </div>
+        )}
+        {storyBlocks.map((block, index) => {
+          const key = `${block.type}-${index}`;
+          if (block.type === 'lead') {
+            return (
+              <p key={key} className="!mt-0 border-l-4 border-primary pl-7 text-xl md:text-2xl leading-relaxed text-foreground">
+                {renderStoryText(block.text, key)}
+              </p>
+            );
+          }
+          if (block.type === 'pull') {
+            return (
+              <figure key={key} className="my-16 md:-mx-24 flex flex-col items-center gap-4 text-center">
+                <span className="text-6xl leading-[0.5] font-extrabold text-primary" aria-hidden="true">“</span>
+                <blockquote className="m-0 border-0 p-0 not-italic text-3xl md:text-4xl leading-tight font-semibold tracking-tight text-foreground">
+                  {block.text}
+                </blockquote>
+              </figure>
+            );
+          }
+          if (block.type === 'break') {
+            return (
+              <div key={key} className="my-14 flex justify-center gap-3" aria-hidden="true">
+                <span className="h-2 w-2 rounded-full bg-primary" />
+                <span className="h-2 w-2 rounded-full bg-primary" />
+                <span className="h-2 w-2 rounded-full bg-primary" />
               </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                    {instagramData?.shared ? 'Posted to Instagram' : instagramData?.instagramFailed ? 'Instagram Posting Failed' : 'Instagram Posting Limited'}
-                  </h3>
-                  {instagramData?.sharedAt && (
-                    <span className="text-xs text-gray-500 dark:text-gray-400">
-                      {new Date(instagramData.sharedAt).toLocaleDateString()}
-                    </span>
-                  )}
-                </div>
+            );
+          }
+          if (block.type === 'closing') {
+            return (
+              <p key={key} className="!mt-14 text-2xl leading-normal font-medium text-foreground">
+                {renderStoryText(block.text, key)}
+              </p>
+            );
+          }
+          return (
+            <p key={key}>{renderStoryText(block.text, key)}</p>
+          );
+        })}
+      </main>
 
-                {(instagramData?.rateLimited || instagramData?.instagramFailed) ? (
-                  <div className="space-y-2">
-                    <div className={`text-sm mb-3 ${instagramData?.instagramFailed
-                      ? 'text-red-700 dark:text-red-300'
-                      : 'text-amber-700 dark:text-amber-300'
-                      }`}>
-                      {instagramData.error || (instagramData?.instagramFailed
-                        ? 'Instagram posting failed. Your story is ready and saved.'
-                        : 'Instagram posting limit reached. Your story is ready but posting will need to wait.')
-                      }
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          // Manual sharing with text
-                          const shareText = `Check out my story: "${story.title}" - Set in year ${story.year}\n\n${story.content.substring(0, 200)}...\n\nGenerated with Futures of Hope`;
-                          if (navigator.share) {
-                            navigator.share({ title: story.title, text: shareText });
-                          } else {
-                            navigator.clipboard.writeText(shareText);
-                            alert('Story text copied to clipboard!');
-                          }
-                        }}
-                        className="h-7 text-xs"
-                      >
-                        <Share className="h-3 w-3 mr-1" />
-                        Share Manually
-                      </Button>
-                      <span className={`text-xs ${instagramData?.instagramFailed
-                        ? 'text-red-600 dark:text-red-400'
-                        : 'text-amber-600 dark:text-amber-400'
-                        }`}>
-                        {instagramData?.instagramFailed
-                          ? 'Instagram posting failed - share manually'
-                          : 'Try again later for Instagram posting'
-                        }
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="flex items-center space-x-4 text-xs text-gray-600 dark:text-gray-300">
-                      <span>📸 {instagramData.slideCount || 1} slide{(instagramData.slideCount || 1) > 1 ? 's' : ''}</span>
-                      {instagramData.handleSubmitted && instagramData.handle && (
-                        <span>👤 {instagramData.handle}</span>
-                      )}
-                    </div>
-
-                    {instagramData.postId && (
-                      <div className="flex items-center space-x-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            // Use carouselUrl if available, otherwise generate from postId
-                            const url = instagramData.carouselUrl || getInstagramPostUrl(instagramData.postId);
-                            window.open(url, '_blank');
-                          }}
-                          className="h-7 text-xs"
-                        >
-                          <ExternalLink className="h-3 w-3 mr-1" />
-                          View on Instagram
-                        </Button>
-                        <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">
-                          ID: {instagramData.postId}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
+      {/* Take it home and actions (once the story exists) */}
+      {!isDraft && (
+      <section className="w-full max-w-[1200px] mx-auto mt-16 px-6 pt-10 border-t flex flex-col md:flex-row gap-8 md:items-center md:justify-between">
+        <div className="flex items-center gap-6">
+          {storyQr ? (
+            <img src={storyQr} alt="QR code to open this story on your phone" className="w-28 h-28 md:w-32 md:h-32 rounded-lg bg-white p-2" />
+          ) : (
+            <div className="w-28 h-28 md:w-32 md:h-32 rounded-lg bg-muted" aria-hidden="true" />
+          )}
+          <div className="flex flex-col gap-1">
+            <span className="text-2xl font-semibold">Take this story home</span>
+            <span className="text-muted-foreground">Scan with your phone to read it again or share it</span>
           </div>
         </div>
+        <div className="flex flex-wrap gap-3">
+          <Button
+            variant="outline"
+            onClick={handlePrint}
+            disabled={isPdfGenerating || imagePending}
+            title={imagePending ? 'Available once the image is ready' : undefined}
+            className="h-14 px-6 text-base"
+            style={{ touchAction: 'manipulation' }}
+          >
+            {isPdfGenerating ? <RefreshCw className="h-4 w-4 mr-2 animate-spin" /> : <Printer className="h-4 w-4 mr-2" />}
+            {isPdfGenerating ? 'Preparing...' : 'Print'}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handleDownload}
+            disabled={isPdfGenerating || imagePending}
+            title={imagePending ? 'Available once the image is ready' : undefined}
+            className="h-14 px-6 text-base"
+          >
+            <Download className="h-4 w-4 mr-2" />
+            Download
+          </Button>
+          <Button onClick={onCreateNew} className="h-14 px-6 text-base">
+            <PlusCircle className="h-4 w-4 mr-2" />
+            Imagine another future
+          </Button>
+        </div>
+      </section>
+
       )}
 
-      {/* Footer with actions */}
-      <footer className="hidden md:block py-6 border-t mt-auto">
-        <div className="flex items-center justify-center w-full mx-auto space-x-8">
-          <div className="flex items-center space-x-3 mb-4">
-            <Button
-              variant="outline"
-              //size="lg"
-              onClick={onCreateNew}
-            >
-              <PlusCircle className="h-4 w-4 mr-2" />
-              Create New Story
-            </Button>
-
-            <Button
-              variant="outline"
-              onClick={handleDownload}
-              disabled={isPdfGenerating}
-            >
-              {isPdfGenerating ? (
-                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <Download className="h-4 w-4 mr-2" />
-              )}
-              {isPdfGenerating ? 'Preparing...' : 'Download'}
-            </Button>
-
-            {/* <Button
-              variant="outline"
-              onClick={handlePrint}
-              // onTouchStart={handlePrintTouch}
-              // onPointerDown={handlePrint}
-              disabled={isPdfGenerating}
-              style={{
-                touchAction: 'manipulation',
-                WebkitTouchCallout: 'none',
-                WebkitUserSelect: 'none',
-                KhtmlUserSelect: 'none',
-                MozUserSelect: 'none',
-                msUserSelect: 'none',
-                userSelect: 'none'
-              }}
-            >
-              {isPdfGenerating ? (
-                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <Printer className="h-4 w-4 mr-2" />
-              )}
-              {isPdfGenerating ? 'Preparing...' : 'Print'}
-            </Button> */}
-
-            <Button
-              variant="outline"
-              onClick={handlePrint}
-              disabled={isPdfGenerating}
-              style={{ touchAction: 'manipulation' }}
-            >
-              {isPdfGenerating ? (
-                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <Printer className="h-4 w-4 mr-2" />
-              )}
-              {isPdfGenerating ? 'Preparing...' : 'Print'}
-            </Button>
-
-
-
-            {/* Only show regular Share button if not shared to Instagram */}
-            {!instagramData?.shared && (
-              <Button
-                variant="outline"
-                //size="lg"
-                onClick={handleShare}
-              >
-                <Share className="h-4 w-4 mr-2" />
-                Share
-              </Button>
-            )}
-
-            {/* Show Instagram share status in footer */}
-            {instagramData?.shared && (
-              <div className="flex items-center text-sm text-green-600 dark:text-green-400">
-                <Instagram className="h-4 w-4 mr-2" />
-                <span>Shared to Instagram</span>
-              </div>
-            )}
-
-            {(instagramData?.rateLimited || instagramData?.instagramFailed) && (
-              <div className={`flex items-center text-sm ${instagramData?.instagramFailed
-                ? 'text-red-600 dark:text-red-400'
-                : 'text-amber-600 dark:text-amber-400'
-                }`}>
-                <Instagram className="h-4 w-4 mr-2" />
-                <span>{instagramData?.instagramFailed ? 'Instagram posting failed' : 'Instagram posting limited'}</span>
-              </div>
-            )}
-          </div>
-        </div>
-        {/* Collection info with date moved here */}
-        <div className="text-sm text-muted-foreground ml-auto">
-          <div className="flex justify-center items-center">
-            <Calendar className="h-3.5 w-3.5 mr-1.5" />
-            <span className="mr-1">Created on</span>
-            <span className="mr-1">{formatDate(story.createdAt)}</span>
-            <span>· Futures of Hope</span>
-          </div>
-        </div>
-      </footer>
+      {!isDraft && story.createdAt && (
+        <p className="mt-8 text-center text-sm text-muted-foreground">
+          Imagined on {formatDate(story.createdAt)} · Futures of Hope
+        </p>
+      )}
     </div>
   );
 };

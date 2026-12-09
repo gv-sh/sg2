@@ -77,84 +77,130 @@ export const fetchParameters = async (categoryId) => {
  * @param {string} title - Optional title for the story
  * @returns {Promise<Object>} Generated content response
  */
-export const generateContent = async (parameterValues, categoryIds, contentType = 'combined', year = null, title = null) => {
+// Turn a story from the API into the shape the pages use
+const toFrontendStory = (backendStory, parameterValues = {}) => ({
+  id: backendStory.id,
+  title: backendStory.title,
+  content: backendStory.content,
+  image_original_url: backendStory.image_original_url,
+  image_thumbnail_url: backendStory.image_thumbnail_url,
+  createdAt: backendStory.created_at,
+  year: backendStory.year,
+  parameterValues: backendStory.parameters || parameterValues,
+  metadata: backendStory.metadata || null
+});
+
+const toGenerationResult = (story) => ({
+  success: true,
+  content: story.content,
+  title: story.title,
+  image_original_url: story.image_original_url,
+  year: story.year,
+  metadata: story.metadata,
+  generatedStory: story
+});
+
+const describeError = (error, fallback) => {
+  if (error.response) {
+    return error.response.data?.error || error.response.data?.message || `Server error: ${error.response.status}`;
+  }
+  if (error.request) return 'No response from server. Please check your connection.';
+  return error.message || fallback;
+};
+
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+/**
+ * Generate a story using the scene-first flow:
+ *   1. POST /generate/start returns a short scene within a few seconds
+ *   2. the story and image are made on the server in parallel
+ *   3. we poll until the story text is saved, then return it (the image may still be on its way;
+ *      the story page follows it via metadata.imageStatus)
+ * onProgress({ stage: 'writing' | 'story_ready', scene, year }) lets the screen show each step.
+ * Falls back to the older single-request /generate if the server doesn't have the new endpoint.
+ */
+export const generateContent = async (parameterValues, categoryIds, contentType = 'combined', year = null, title = null, onProgress = null) => {
+  if (!parameterValues || Object.keys(parameterValues).length === 0) {
+    return { success: false, error: 'No parameters provided for generation' };
+  }
+
+  const payload = {
+    parameters: parameterValues,
+    year: year ? parseInt(year, 10) : null
+  };
+
+  let jobId;
   try {
-
-    // Validate inputs
-    if (!parameterValues || Object.keys(parameterValues).length === 0) {
-      return {
-        success: false,
-        error: 'No parameters provided for generation'
-      };
+    const start = await api.post('/generate/start', payload);
+    const data = start.data?.data;
+    if (!start.data?.success || !data?.jobId) {
+      return { success: false, error: start.data?.message || 'Generation failed' };
     }
+    jobId = data.jobId;
+    if (onProgress) onProgress({ stage: 'writing', scene: data.scene, palette: data.palette, year: data.year });
+  } catch (error) {
+    // Older server without the staged endpoint: use the single-request flow
+    if (error.response?.status === 404) {
+      return generateContentLegacy(payload, parameterValues);
+    }
+    console.error('Content generation error:', error);
+    return { success: false, error: describeError(error, 'Failed to generate content. Please try again.') };
+  }
 
-    const payload = {
-      parameters: parameterValues,
-      year: year ? parseInt(year, 10) : null
-    };
+  // Poll until the story text is saved (normally 10-20 s). Give up after 3 minutes.
+  const deadline = Date.now() + 3 * 60 * 1000;
+  let consecutiveErrors = 0;
+  while (Date.now() < deadline) {
+    await wait(1500);
+    try {
+      const status = await api.get(`/generate/status/${jobId}`);
+      const job = status.data?.data;
+      consecutiveErrors = 0;
+      if (job?.status === 'failed') {
+        return { success: false, error: job.error || 'Story generation failed. Please try again.' };
+      }
+      if (job?.story) {
+        const story = toFrontendStory(job.story, parameterValues);
+        if (onProgress) onProgress({ stage: 'story_ready', scene: job.scene, year: job.year });
+        return toGenerationResult(story);
+      }
+    } catch (error) {
+      if (error.response?.status === 404) {
+        return { success: false, error: 'The generation was interrupted. Please try again.' };
+      }
+      consecutiveErrors += 1;
+      if (consecutiveErrors >= 5) {
+        return { success: false, error: describeError(error, 'Lost connection while generating.') };
+      }
+    }
+  }
+  return { success: false, error: 'This is taking longer than expected. Please try again.' };
+};
 
-    // Make the API call
+// The original single-request generation (story and image in one long call)
+const generateContentLegacy = async (payload, parameterValues) => {
+  try {
     const response = await api.post('/generate', payload);
-    
-    if (response && response.data && response.data.success) {
-      // Use the story object returned by the backend (with proper UUID)
-      const backendStory = response.data.data;
-      
-      console.log('Backend story data:', backendStory); // DEBUG
-      
-      // Transform to frontend expected format - preserve API structure
-      const story = {
-        id: backendStory.id, // This is the UUID from database
-        title: backendStory.title,
-        content: backendStory.content,
-        image_original_url: backendStory.image_original_url, // Keep API structure
-        image_thumbnail_url: backendStory.image_thumbnail_url,
-        createdAt: backendStory.created_at,
-        year: backendStory.year,
-        parameterValues: backendStory.parameters || parameterValues,
-        metadata: backendStory.metadata || null
-      };
-
-      console.log('Transformed story for frontend:', story); // DEBUG
-
-      return {
-        success: true,
-        content: story.content,
-        title: story.title,
-        image_original_url: story.image_original_url,
-        year: story.year,
-        metadata: story.metadata,
-        generatedStory: story // This now has the proper UUID
-      };
-    } else {
-      return {
-        success: false,
-        error: response.data?.message || 'Generation failed'
-      };
+    if (response?.data?.success) {
+      return toGenerationResult(toFrontendStory(response.data.data, parameterValues));
     }
+    return { success: false, error: response.data?.message || 'Generation failed' };
   } catch (error) {
     console.error('Content generation error:', error);
-    
-    // Handle errors appropriately
-    if (error.response) {
-      return {
-        success: false,
-        error: error.response.data?.error || `Server error: ${error.response.status}`
-      };
-    } else if (error.request) {
-      return {
-        success: false,
-        error: 'No response from server. Please check your connection.'
-      };
-    } else {
-      return {
-        success: false,
-        error: error.message || 'Failed to generate content. Please try again.'
-      };
-    }
+    return { success: false, error: describeError(error, 'Failed to generate content. Please try again.') };
   }
 };
 
+/**
+ * Make the image again for a saved story whose image failed. Resolves when it's done.
+ * @param {string} storyId
+ * @returns {Promise<Object>} the updated story
+ */
+export const regenerateStoryImage = async (storyId) => {
+  const response = await api.post(`/content/${storyId}/image`);
+  if (response?.data?.success) return toFrontendStory(response.data.data);
+  throw new Error(response?.data?.message || 'Image generation failed');
+};
 
 /**
  * Fetch content summary without images for fast loading
@@ -204,7 +250,8 @@ export const fetchStoryById = async (storyId) => {
         createdAt: story.created_at,
         year: story.year,
         parameterValues: story.parameters || {},
-        metadata: story.metadata || {}
+        metadata: story.metadata || {},
+        archiveNumber: story.archive_number || null
       };
     }
     

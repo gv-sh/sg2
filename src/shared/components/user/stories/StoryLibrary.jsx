@@ -9,7 +9,7 @@ import { Alert, AlertDescription } from '../../ui/alert.tsx';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { EmptyLibrary } from './EmptyStates.jsx';
 import { fetchArchiveIndex } from '#user/services/api.js';
-import ArchiveCone, { canUseWebGL } from '../archive/ArchiveCone.jsx';
+import ArchiveCone, { canUseWebGL, useDarkMode } from '../archive/ArchiveCone.jsx';
 import ArchiveGrid from '../archive/ArchiveGrid.jsx';
 import { ThemeChips, YearSlider } from '../archive/ArchiveFilters.jsx';
 
@@ -32,7 +32,7 @@ const ViewSwitch = ({ view, onChange, coneAvailable }) => {
         type="button"
         aria-pressed={on}
         onClick={() => onChange(id)}
-        className={`flex h-11 items-center gap-2 rounded-full px-5 text-[15px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${on ? 'bg-primary font-semibold text-primary-foreground' : 'text-white/80 hover:text-white'}`}
+        className={`flex h-11 items-center gap-2 rounded-full px-5 text-[15px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${on ? 'bg-primary font-semibold text-primary-foreground' : 'text-foreground/75 hover:text-foreground'}`}
       >
         <Icon />{label}
       </button>
@@ -40,7 +40,7 @@ const ViewSwitch = ({ view, onChange, coneAvailable }) => {
   };
   if (!coneAvailable) return null;
   return (
-    <div className="flex shrink-0 rounded-full border border-white/15 bg-white/[0.08] p-1 backdrop-blur-sm" role="group" aria-label="Archive view">
+    <div className="flex shrink-0 rounded-full border border-border bg-background/70 p-1 backdrop-blur-sm" role="group" aria-label="Archive view">
       {btn('cone', 'Cone', ConeIcon)}
       {btn('grid', 'Grid', GridIcon)}
     </div>
@@ -99,6 +99,7 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
   useEffect(() => { load(); }, [load]);
 
   const wide = useWideScreen();
+  const dark = useDarkMode();
   const canCone = coneAvailable && !coneFailed && wide;
   const view = canCone && params.get('view') !== 'grid' ? 'cone' : 'grid';
   const themeIds = useMemo(() => (index?.themes || []).map((t) => t.id), [index]);
@@ -168,13 +169,14 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
 
   if (view === 'cone') {
     return (
-      <section className="relative h-[100svh] min-h-[520px] w-full overflow-hidden bg-[#0B0B0C] md:h-[calc(100svh-125px)]" aria-label="Archive cone">
+      <section className="relative h-[100svh] min-h-[520px] w-full overflow-hidden bg-background md:h-[calc(100svh-125px)]" aria-label="Archive cone">
         {index ? (
           <ArchiveCone
             stories={stories}
             activeTheme={theme}
             onOpen={openStory}
             onFail={() => setConeFailed(true)}
+            dark={dark}
             className="absolute inset-0"
           />
         ) : (
@@ -185,14 +187,14 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
         <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-start gap-4 p-5 md:flex-row md:justify-between md:p-10 md:px-16">
           <div className="pointer-events-auto flex flex-col gap-3">
             <Heading total={total} compact />
-            <span className="hidden text-sm text-white/55 md:block">Scroll to travel through time · Drag to turn · Tap a story</span>
+            <span className="hidden text-sm text-muted-foreground md:block">Scroll to travel through time · Drag to turn · Tap a story</span>
           </div>
           <div className="pointer-events-auto"><ViewSwitch view={view} onChange={(v) => update({ view: v })} coneAvailable={canCone} /></div>
         </div>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-3 p-5 md:p-8 md:px-16">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-            <span className="text-[13px] uppercase tracking-[0.14em] text-white/60">Light up a theme</span>
-            <span className="hidden text-[13px] text-white/50 md:inline">Each dot is a story. The further along, the further ahead.</span>
+            <span className="text-[13px] uppercase tracking-[0.14em] text-muted-foreground">Light up a theme</span>
+            <span className="hidden text-[13px] text-muted-foreground md:inline">Each dot is a story. The further along, the further ahead.</span>
           </div>
           <div className="pointer-events-auto">
             <ThemeChips themes={themes} active={theme} onChange={(t) => update({ theme: t })} total={total} overlay scroll />
@@ -209,7 +211,7 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
     <div className="w-full px-5 pb-20 pt-10 md:px-12 xl:px-[120px]">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
         <Heading total={total} />
-        <div className="rounded-full bg-[#0B0B0C]"><ViewSwitch view={view} onChange={(v) => update({ view: v })} coneAvailable={canCone} /></div>
+        <ViewSwitch view={view} onChange={(v) => update({ view: v })} coneAvailable={canCone} />
       </div>
       {status}
       {index && (

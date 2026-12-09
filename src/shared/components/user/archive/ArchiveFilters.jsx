@@ -16,7 +16,7 @@ export const ThemeChips = ({ themes, active, onChange, total, overlay = false, s
           on
             ? 'border-primary bg-primary font-semibold text-primary-foreground'
             : overlay
-              ? 'border-white/20 bg-black/50 text-white/90 backdrop-blur-sm hover:border-white/40'
+              ? 'border-border bg-background/70 text-foreground backdrop-blur-sm hover:border-foreground/40'
               : 'border-border bg-card text-foreground hover:border-foreground/40'
         ].join(' ')}
       >
@@ -57,7 +57,7 @@ export const YearSlider = ({ decades, value, onChange }) => {
           onChange={(e) => onChange(stops[Number(e.target.value)])}
           aria-label="Year"
           aria-valuetext={label}
-          className="relative z-10 h-6 w-full cursor-pointer accent-[#EBB840]"
+          className="relative z-10 h-6 w-full cursor-pointer accent-[hsl(var(--primary))]"
         />
         <div className="pointer-events-none absolute left-3 right-3 top-7" aria-hidden="true">
           {stops.map((s, i) => {

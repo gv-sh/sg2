@@ -41,7 +41,7 @@ const DevelopThumb = ({ src, alt = '' }) => {
   }, []);
 
   return (
-    <div ref={ref} className="absolute inset-0 bg-[#1c1c1c]">
+    <div ref={ref} className="absolute inset-0 bg-muted">
       {inView && !failed && !reduced && !done && (
         <DevelopImage
           src={src}
@@ -90,16 +90,16 @@ const FeatureCard = ({ story, onOpen, ring }) => (
 );
 
 const StandardCard = ({ story, onOpen, ring }) => (
-  <CardLink story={story} onOpen={onOpen} className={`${SPAN.S} flex flex-col bg-[#171717] ${ring}`}>
+  <CardLink story={story} onOpen={onOpen} className={`${SPAN.S} flex flex-col border border-border bg-card ${ring}`}>
     <span className="relative block h-[236px] shrink-0">
       {story.image_thumbnail_url
         ? <DevelopThumb src={story.image_thumbnail_url} />
-        : <span className="absolute inset-0 bg-[#1c1c1c]" />}
+        : <span className="absolute inset-0 bg-muted" />}
     </span>
-    <span className="flex flex-col gap-2 p-[18px] text-white">
+    <span className="flex flex-col gap-2 p-[18px] text-card-foreground">
       {story.year && <span className="text-[32px] font-extrabold leading-none text-primary">{story.year}</span>}
       <span className="text-lg font-bold leading-snug line-clamp-2">{story.title}</span>
-      <span className="text-[13px] text-white/55">{formatDate(story.created_at)}</span>
+      <span className="text-[13px] text-muted-foreground">{formatDate(story.created_at)}</span>
     </span>
   </CardLink>
 );
@@ -136,7 +136,7 @@ const YearTile = ({ story, onOpen, ring }) => {
     <CardLink
       story={story}
       onOpen={onOpen}
-      className={`${SPAN.Y} flex flex-col justify-end gap-2 border border-[#2A2A2A] bg-[#1C1C1C] px-[22px] pb-[30px] pt-[22px] text-white ${ring}`}
+      className={`${SPAN.Y} flex flex-col justify-end gap-2 border border-border bg-muted px-[22px] pb-[30px] pt-[22px] text-foreground ${ring}`}
     >
       <span className="text-[56px] font-extrabold leading-none tracking-tight text-primary">{story.year || '····'}</span>
       <span className="text-[17px] font-semibold leading-snug line-clamp-2">{story.title}</span>

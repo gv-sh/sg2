@@ -9,8 +9,32 @@ import * as THREE from 'three';
 import dotTextureURL from '../../ui/img/dotTexture.png';
 import { prefersReducedMotion } from '../stories/HeroEffects.jsx';
 
-const STAR_COLOURS = ['#E16740', '#4A9BE0', '#F1B828'];
-const HIGHLIGHT = '#F1B828';
+const PALETTES = {
+  dark: { stars: ['#E16740', '#4A9BE0', '#F1B828'], dim: '#8a8a8a', dimAlpha: 0.16 },
+  light: { stars: ['#D2552E', '#1F6FC0', '#D99A00'], dim: '#b9b9b9', dimAlpha: 0.35 }
+};
+// The site's own accent colour for the current theme (yellow in dark, blue in light)
+const accentColour = () => {
+  try {
+    const v = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
+    const [h, sat, l] = v.split(/\s+/);
+    return h ? `hsl(${parseFloat(h)}, ${parseFloat(sat)}%, ${parseFloat(l)}%)` : '#F1B828';
+  } catch {
+    return '#F1B828';
+  }
+};
+
+/** True while the site is in dark mode (follows the theme switch). */
+export const useDarkMode = () => {
+  const get = () => typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+  const [dark, setDark] = useState(get);
+  useEffect(() => {
+    const mo = new MutationObserver(() => setDark(get()));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => mo.disconnect();
+  }, []);
+  return dark;
+};
 const START_YEAR = 2026;
 const END_YEAR = 2150;
 const SPAN = END_YEAR - START_YEAR;
@@ -91,12 +115,11 @@ const FRAGMENT = `
 
 const ease = (cur, target, k) => cur + (target - cur) * k;
 
-const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className = '' }) => {
+const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className = '', dark = true }) => {
   const containerRef = useRef(null);
   const apiRef = useRef({});
   const hoverRef = useRef(null);
   const cardRef = useRef(null);
-  const lineRef = useRef(null);
   const markerRef = useRef(null);
   const nowLabelRef = useRef(null);
   const endLabelRef = useRef(null);
@@ -132,6 +155,8 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       return undefined;
     }
     const reduced = prefersReducedMotion();
+    const palette = dark ? PALETTES.dark : PALETTES.light;
+    const accent = accentColour();
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     renderer.setPixelRatio(pixelRatio);
     renderer.setClearColor(0x000000, 0);
@@ -155,7 +180,8 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
-      blending: THREE.AdditiveBlending,
+      // Glowing dots add up on a dark sky; on a light page they are painted normally
+      blending: dark ? THREE.AdditiveBlending : THREE.NormalBlending,
       depthTest: false,
       depthWrite: false,
       transparent: true
@@ -182,7 +208,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       const v = new THREE.Vector3(pl.t * LENGTH, Math.sin(pl.phi) * r, Math.cos(pl.phi) * r);
       local.push(v);
       pos.set([v.x, v.y, v.z], i * 3);
-      tmp.set(STAR_COLOURS[Math.floor(hash01(s.id, 11) * 3)]);
+      tmp.set(palette.stars[Math.floor(hash01(s.id, 11) * 3)]);
       baseCol.set([tmp.r, tmp.g, tmp.b], i * 3);
       col.set([tmp.r, tmp.g, tmp.b], i * 3);
       size[i] = 18;
@@ -207,7 +233,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       ringPts.push(new THREE.Vector3(0, Math.sin(a), Math.cos(a)));
     }
     const ringGeo = new THREE.BufferGeometry().setFromPoints(ringPts);
-    const ringMat = new THREE.LineDashedMaterial({ color: 0xebb840, transparent: true, opacity: 0, dashSize: 0.02, gapSize: 0.05, depthTest: false });
+    const ringMat = new THREE.LineDashedMaterial({ color: new THREE.Color(accent), transparent: true, opacity: 0, dashSize: 0.02, gapSize: 0.05, depthTest: false });
     const ring = new THREE.LineLoop(ringGeo, ringMat);
     ring.computeLineDistances();
     cone.add(ring);
@@ -218,11 +244,11 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       stories.forEach((s, i) => {
         const lit = themeId === 'all' || (s.themes || []).includes(themeId);
         const inFocus = focusDecade !== null && s.year >= focusDecade && s.year < focusDecade + 10;
-        if (themeId !== 'all' && lit) tmp.set(HIGHLIGHT);
-        else if (themeId !== 'all') tmp.set('#8a8a8a');
+        if (themeId !== 'all' && lit) tmp.set(accent);
+        else if (themeId !== 'all') tmp.set(palette.dim);
         else tmp.setRGB(baseCol[i * 3], baseCol[i * 3 + 1], baseCol[i * 3 + 2]);
         tCol[i * 3] = tmp.r; tCol[i * 3 + 1] = tmp.g; tCol[i * 3 + 2] = tmp.b;
-        let a = lit ? 1 : 0.16;
+        let a = lit ? 1 : palette.dimAlpha;
         let sz = lit ? 18 : 12;
         if (focusDecade !== null && lit) {
           if (inFocus) sz *= 1.45; else a *= 0.55;
@@ -410,23 +436,15 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
         if (gone) {
           card.style.visibility = 'hidden';
           if (markerRef.current) markerRef.current.style.visibility = 'hidden';
-          if (lineRef.current) lineRef.current.setAttribute('visibility', 'hidden');
         } else {
           const cw = card.offsetWidth || 300;
           const ch = card.offsetHeight || 320;
-          const onRight = sp.x + 60 + cw < w - 12;
-          const cx = clamp(onRight ? sp.x + 60 : sp.x - 60 - cw, 12, w - cw - 12);
+          const onRight = sp.x + 40 + cw < w - 12;
+          const cx = clamp(onRight ? sp.x + 40 : sp.x - 40 - cw, 12, w - cw - 12);
           const cy = clamp(sp.y - ch * 0.55, 12, h - ch - 12);
           card.style.visibility = 'visible';
           card.style.transform = `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`;
           place(markerRef.current, sp, -14, -14);
-          if (lineRef.current) {
-            lineRef.current.setAttribute('visibility', 'visible');
-            lineRef.current.setAttribute('x1', sp.x);
-            lineRef.current.setAttribute('y1', sp.y);
-            lineRef.current.setAttribute('x2', onRight ? cx : cx + cw);
-            lineRef.current.setAttribute('y2', cy + Math.min(ch * 0.5, 120));
-          }
         }
       }
     };
@@ -512,7 +530,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       if (el.parentNode) el.parentNode.removeChild(el);
       apiRef.current = {};
     };
-  }, [stories]);
+  }, [stories, dark]);
 
   useEffect(() => {
     if (apiRef.current.setTheme) apiRef.current.setTheme(activeTheme);
@@ -559,22 +577,19 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       className={`overflow-hidden select-none outline-none ${className || 'relative'}`}
     >
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-        <span ref={nowLabelRef} className="absolute left-0 top-0 text-xs uppercase tracking-[0.14em] text-white/70" style={{ visibility: 'hidden' }}>Now</span>
-        <span ref={endLabelRef} className="absolute left-0 top-0 text-xs tracking-[0.14em] text-white/50" style={{ visibility: 'hidden' }}>2150</span>
-        <svg className="absolute inset-0 h-full w-full">
-          <line ref={lineRef} stroke="rgba(235,184,64,0.8)" strokeWidth="1" visibility="hidden" />
-        </svg>
+        <span ref={nowLabelRef} className="absolute left-0 top-0 text-xs uppercase tracking-[0.14em] text-foreground/70" style={{ visibility: 'hidden' }}>Now</span>
+        <span ref={endLabelRef} className="absolute left-0 top-0 text-xs tracking-[0.14em] text-muted-foreground" style={{ visibility: 'hidden' }}>2150</span>
         {selectedStory && (
-          <span ref={markerRef} className="absolute left-0 top-0 h-7 w-7 rounded-full border border-[#EBB840]" style={{ visibility: 'hidden' }} />
+          <span ref={markerRef} className="absolute left-0 top-0 h-7 w-7 rounded-full border border-primary" style={{ visibility: 'hidden' }} />
         )}
       </div>
 
       {/* Year counter */}
       <div className="pointer-events-none absolute right-5 top-[200px] flex flex-col items-end gap-1 md:right-16 md:top-[120px]" aria-live="polite">
-        <span className="text-5xl font-extrabold leading-none tracking-tight text-[#EBB840] md:text-[80px]">
+        <span className="text-5xl font-extrabold leading-none tracking-tight text-primary md:text-[80px]">
           {atNow ? 'Now' : focus && focus <= END_YEAR ? `${focus}s` : year}
         </span>
-        <span className="text-sm text-white/70 md:text-[15px]">
+        <span className="text-sm text-muted-foreground md:text-[15px]">
           {atNow
             ? `${START_YEAR} · scroll to travel`
             : focusCount !== null
@@ -585,10 +600,10 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
 
       {/* Timeline */}
       <div className="absolute inset-x-5 bottom-[118px] md:inset-x-16 md:bottom-[124px]">
-        <div className="mb-2 flex items-center justify-between text-[13px] uppercase tracking-[0.14em] text-white/55">
+        <div className="mb-2 flex items-center justify-between text-[13px] uppercase tracking-[0.14em] text-muted-foreground">
           <span>{atNow ? 'Scroll or drag to travel through time' : 'Travelling'}</span>
           {!atNow && (
-            <button type="button" onClick={() => setTravel(0)} className="pointer-events-auto rounded-full border border-white/20 px-3 py-1 text-[12px] normal-case tracking-normal text-white/80 hover:border-white/50">
+            <button type="button" onClick={() => setTravel(0)} className="pointer-events-auto rounded-full border border-border px-3 py-1 text-[12px] normal-case tracking-normal text-foreground/80 hover:border-foreground/50">
               Back to now
             </button>
           )}
@@ -607,27 +622,27 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
           onPointerMove={onTrackPointer}
           className="relative h-11 cursor-pointer touch-none"
         >
-          <div className="absolute inset-x-0 top-[21px] h-0.5 bg-white/15" />
+          <div className="absolute inset-x-0 top-[21px] h-0.5 bg-foreground/15" />
           {focus !== null && focus <= END_YEAR && (
             <div
-              className="absolute top-[18px] h-2 rounded bg-[#EBB840]/35"
+              className="absolute top-[18px] h-2 rounded bg-primary/35"
               style={{ left: `${yearToT(focus) * 100}%`, width: `${(Math.min(10, END_YEAR - focus) / SPAN) * 100}%` }}
             />
           )}
           {TICKS.map((t) => (
-            <span key={t} className="absolute top-[16px] h-3 w-0.5 -translate-x-1/2 bg-white/35" style={{ left: `${yearToT(t) * 100}%` }} />
+            <span key={t} className="absolute top-[16px] h-3 w-0.5 -translate-x-1/2 bg-foreground/35" style={{ left: `${yearToT(t) * 100}%` }} />
           ))}
           {TICKS.map((t, i) => (
             <span
               key={`l${t}`}
-              className={`absolute top-[32px] whitespace-nowrap text-[13px] text-white/55 ${i % 2 === 1 ? 'hidden md:inline' : ''}`}
+              className={`absolute top-[32px] whitespace-nowrap text-[13px] text-muted-foreground ${i % 2 === 1 ? 'hidden md:inline' : ''}`}
               style={{ left: `${yearToT(t) * 100}%`, transform: `translateX(${i === 0 ? '0' : i === TICKS.length - 1 ? '-100%' : '-50%'})` }}
             >
               {t === START_YEAR ? 'Now' : t}
             </span>
           ))}
           <span
-            className="absolute top-[10px] h-6 w-6 -translate-x-1/2 rounded-full bg-[#EBB840] shadow-[0_0_0_6px_rgba(235,184,64,0.18)]"
+            className="absolute top-[10px] h-6 w-6 -translate-x-1/2 rounded-full bg-primary ring-[6px] ring-primary/20"
             style={{ left: `${clamp(travelShown, 0, 1) * 100}%` }}
           />
         </div>
@@ -636,11 +651,11 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       {hoveredStory && (
         <div
           ref={hoverRef}
-          className="pointer-events-none absolute left-0 top-0 flex flex-col gap-0.5 whitespace-nowrap rounded-lg border border-white/15 bg-black/75 px-3 py-2"
+          className="pointer-events-none absolute left-0 top-0 flex flex-col gap-0.5 whitespace-nowrap rounded-lg border border-border bg-background/90 px-3 py-2 shadow-sm"
           style={{ visibility: 'hidden' }}
         >
-          {hoveredStory.year && <span className="text-xs font-semibold text-[#EBB840]">{hoveredStory.year}</span>}
-          <span className="text-sm text-white">{hoveredStory.title}</span>
+          {hoveredStory.year && <span className="text-xs font-semibold text-primary">{hoveredStory.year}</span>}
+          <span className="text-sm text-foreground">{hoveredStory.title}</span>
         </div>
       )}
 
@@ -649,7 +664,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
           ref={cardRef}
           href={`/story?id=${selectedStory.id}`}
           onClick={(e) => { e.preventDefault(); open(selectedStory.id); }}
-          className="absolute left-0 top-0 z-10 flex w-[min(300px,80vw)] flex-col overflow-hidden rounded-xl border border-[#EBB840]/60 bg-[#161616] text-left text-white no-underline shadow-[0_24px_60px_rgba(0,0,0,0.6)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#EBB840]"
+          className="absolute left-0 top-0 z-10 flex w-[min(300px,80vw)] flex-col overflow-hidden rounded-xl border border-primary/60 bg-card text-left text-card-foreground no-underline shadow-[0_24px_60px_rgba(0,0,0,0.35)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           style={{ visibility: 'hidden' }}
         >
           {selectedStory.image_thumbnail_url && (
@@ -657,11 +672,11 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
           )}
           <span className="flex flex-col gap-2 p-4">
             <span className="flex items-baseline gap-3">
-              {selectedStory.year && <span className="text-2xl font-extrabold leading-none text-[#EBB840]">{selectedStory.year}</span>}
+              {selectedStory.year && <span className="text-2xl font-extrabold leading-none text-primary">{selectedStory.year}</span>}
               <span className="text-lg font-bold leading-tight">{selectedStory.title}</span>
             </span>
-            {selectedStory.quote && <span className="line-clamp-3 text-sm italic leading-snug text-white/75">{selectedStory.quote}</span>}
-            <span className="text-sm font-semibold text-[#EBB840]">Tap again to read →</span>
+            {selectedStory.quote && <span className="line-clamp-3 text-sm italic leading-snug text-muted-foreground">{selectedStory.quote}</span>}
+            <span className="text-sm font-semibold text-primary">Tap again to read →</span>
           </span>
         </a>
       )}

@@ -113,9 +113,9 @@ const config: Config = {
           endpoint: 'images/generations'
         },
         {
-          id: 'gpt-image-1-mini',
-          name: 'GPT-Image-1 Mini',
-          description: 'Cost-optimized modern model (80% less expensive)',
+          id: 'gpt-image-2.6-sunburst',
+          name: 'GPT-Image-2.6 Sunburst',
+          description: 'Current OpenAI image model (replaces gpt-image-1-mini, shut down Dec 2026)',
           sizes: ['1024x1024', '1024x1536', '1536x1024'],
           qualities: ['low', 'medium', 'high'],
           endpoint: 'images/generations'

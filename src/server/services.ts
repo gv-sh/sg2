@@ -890,8 +890,6 @@ class AIService {
       const staticConfig = config.getAIConfig(type) as any;
 
       console.log('Loading AI settings for:', type);
-      console.log('Database settings:', settings);
-      console.log('Static config:', staticConfig);
 
       if (type === 'fiction') {
         return {
@@ -1022,7 +1020,7 @@ class AIService {
         // DALL-E 3 uses 'standard'/'hd', while GPT-Image models use 'low'/'medium'/'high'
         if (imageConfig.model === 'dall-e-3') {
           requestPayload.quality = imageConfig.parameters.quality;
-        } else if (imageConfig.model === 'gpt-image-1' || imageConfig.model === 'gpt-image-1-mini') {
+        } else if (imageConfig.model === 'gpt-image-1' || imageConfig.model === 'gpt-image-1-mini' || imageConfig.model.startsWith('gpt-image-2')) {
           requestPayload.quality = imageConfig.parameters.quality;
         }
       }

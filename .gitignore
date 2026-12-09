@@ -85,3 +85,6 @@ temp/
 .node_repl_history
 .env_bk
 .env
+
+# SSH keys
+*.pem

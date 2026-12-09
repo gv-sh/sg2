@@ -515,3 +515,15 @@ export const fetchSettings = async () => {
 export const generateFiction = generateContent;
 
 export default api;
+/**
+ * Every story in a light form for the Archive page (galaxy and grid):
+ * { total, themes: [{id, label, count}], stories: [{id, title, year, themes, quote, palette, image_thumbnail_url, ...}] }
+ */
+export const fetchArchiveIndex = async () => {
+  const response = await api.get('/content/archive');
+  const data = response.data?.data;
+  if (!data || !Array.isArray(data.stories)) {
+    throw new Error('The archive could not be loaded.');
+  }
+  return data;
+};

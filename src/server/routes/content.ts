@@ -7,8 +7,9 @@ import boom from '@hapi/boom';
 import { z } from 'zod';
 import sharp from 'sharp';
 
-import { dataService, aiService } from '../services.js';
+import { dataService, aiService, tidyTitle } from '../services.js';
 import { startGenerationJob, getGenerationJob, regenerateImageForStory } from '../generationJobs.js';
+import { getArchiveIndex, canonicalizePromptData } from '../archiveIndex.js';
 import {
   generationRequestSchema,
   contentUpdateSchema,
@@ -50,12 +51,12 @@ function toContentApiData(content: any): ContentApiData {
 
   return {
     id: content.id,
-    title: content.title,
+    title: tidyTitle(content.title),
     content: content.fiction_content,
     type: contentType,
     image_original_url: hasImage ? `/api/images/${content.id}/original` : undefined,
     image_thumbnail_url: hasImage ? `/api/images/${content.id}/thumbnail` : undefined,
-    parameters: content.prompt_data,
+    parameters: canonicalizePromptData(content.prompt_data),
     year: content.metadata?.year || null,
     metadata: content.metadata || undefined,
     created_at: content.created_at instanceof Date ? content.created_at.toISOString() : content.created_at
@@ -439,6 +440,21 @@ router.get('/', async (req: TypedRequestQuery<ContentFiltersSchema>, res: Respon
       return next(boom.badRequest('Validation failed', error.errors));
     }
     next(boom.internal('Failed to retrieve content', error));
+  }
+});
+
+/**
+ * GET /api/content/archive
+ * Every story in a light form (title, year, themes, a short quote, thumbnail link)
+ * for the Archive page's galaxy and grid. No images or full text.
+ */
+router.get('/archive', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const index = await getArchiveIndex();
+    res.set('Cache-Control', 'public, max-age=30');
+    res.json({ success: true, data: index });
+  } catch (error) {
+    next(error);
   }
 });
 

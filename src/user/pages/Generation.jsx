@@ -44,12 +44,10 @@ const StoryView = ({
   </>
 );
 
+// The archive loads its own light index of every story (galaxy and grid),
+// so the paged list props below are no longer used by it.
 const LibraryView = ({ stories, setActiveStory, handleCreateNew, highlightedStoryId, loading, loadingMore, error, storyTitle, pagination, onLoadMore, onRefresh, onFiltersChange, totalStories }) => (
   <>
-    <GenerationControls
-      onBackToLibrary={() => {}}
-      storyTitle={storyTitle}
-    />
     <StoryLibrary
       stories={stories}
       onStorySelect={setActiveStory}

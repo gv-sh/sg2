@@ -183,10 +183,12 @@ export const useGeneration = (
       
       // Format for API
       paramsToUse.forEach(param => {
-        if (!parameterValues[param.categoryId]) {
-          parameterValues[param.categoryId] = {};
+        // Parameters from the API carry category_id; older code used categoryId.
+        const categoryKey = param.categoryId || param.category_id || 'uncategorized';
+        if (!parameterValues[categoryKey]) {
+          parameterValues[categoryKey] = {};
         }
-        parameterValues[param.categoryId][param.label || param.id] = param.value;
+        parameterValues[categoryKey][param.label || param.id] = param.value;
       });
     } else if (typeof paramsToUse === 'object' && paramsToUse !== null) {
       // Format is already the nested object structure

@@ -50,6 +50,27 @@ const VISUAL_PATTERNS: VisualPatterns = {
 /**
  * Data Service - Handles all database operations
  */
+/**
+ * Strip markdown, quotes and a leading "Title:" from a story title.
+ * Repeats until nothing changes, so "### **Title:** X" and "Title: X" both become "X".
+ */
+export function tidyTitle(raw: string): string {
+  let t = String(raw || '').trim();
+  for (let i = 0; i < 5; i++) {
+    const before = t;
+    t = t
+      .replace(/^#{1,6}\s+/, '')
+      .replace(/^\*\*|\*\*$/g, '')
+      .replace(/^\*|\*$/g, '')
+      .replace(/^__|__$/g, '')
+      .replace(/^title\s*:\s*/i, '')
+      .replace(/^["\u201C\u2018'](.*)["\u201D\u2019']$/, '$1')
+      .trim();
+    if (t === before) break;
+  }
+  return t;
+}
+
 class DataService {
   private db: sqlite3.Database | null = null;
   private dbPath: string;
@@ -1633,23 +1654,7 @@ Build the story around this scene. Keep its place, its people and this moment co
   }
 
   private cleanTitle(title: string): string {
-    return title
-      // Remove title prefix
-      .replace(/^Title:\s*/g, '')
-      // Remove markdown headers
-      .replace(/^#{1,6}\s+/g, '')
-      // Remove bold/italic formatting
-      .replace(/^\*\*|\*\*$/g, '')
-      .replace(/^\*|\*$/g, '')
-      .replace(/^__\b|\b__$/g, '')
-      .replace(/^_\b|\b_$/g, '')
-      // Remove surrounding quotes
-      .replace(/^"(.*)"$/g, '$1')
-      .replace(/^'(.*)'$/g, '$1')
-      .replace(/^"(.*)"$/g, '$1') // Smart quotes
-      .replace(/^'(.*)'$/g, '$1') // Smart quotes
-      // Clean up any remaining whitespace
-      .trim();
+    return tidyTitle(title);
   }
 
   private removeTitle(content: string): string {

@@ -1,0 +1,175 @@
+/**
+ * Archive index: every story in a light form (no images, no full text) for the
+ * Archive page's galaxy and grid. Each story gets its broad themes and a short
+ * quote. Rebuilt only when stories are added, removed or get their image, or
+ * after a few minutes, so repeated visits cost one small query.
+ */
+import { dataService, tidyTitle } from './services.js';
+
+export interface ArchiveTheme {
+  id: string;
+  label: string;
+  count: number;
+}
+
+export interface ArchiveStory {
+  id: string;
+  title: string;
+  year: number | null;
+  created_at: string;
+  has_image: boolean;
+  image_thumbnail_url: string | null;
+  themes: string[];
+  quote: string | null;
+  palette: string[] | null;
+}
+
+export interface ArchiveIndex {
+  total: number;
+  themes: ArchiveTheme[];
+  stories: ArchiveStory[];
+}
+
+/** Broad themes, in the order they are shown. Each follows one or more categories. */
+const THEMES: { id: string; label: string; categories: string[] }[] = [
+  { id: 'planet', label: 'Planet and climate', categories: ['environment'] },
+  { id: 'money', label: 'Money and work', categories: ['economics'] },
+  { id: 'people', label: 'People and community', categories: ['society'] },
+  { id: 'technology', label: 'Technology', categories: ['technology'] },
+  { id: 'power', label: 'Power and justice', categories: ['politics', 'legal'] }
+];
+
+const THEME_BY_CATEGORY: Record<string, string> = {};
+THEMES.forEach((t) => t.categories.forEach((c) => { THEME_BY_CATEGORY[c] = t.id; }));
+
+/** Parameter ids saved by early test builds, mapped to today's ids. */
+export function canonicalParamId(id: string): string {
+  return id.startsWith('test-category-') ? `narrative-style-${id.slice('test-category-'.length)}` : id;
+}
+
+/** Choices are saved flat ({paramId: value}) or grouped by category ({catId: {paramId: value}}). */
+export function flattenChoices(promptData: any): [string, any][] {
+  let pd = promptData;
+  if (typeof pd === 'string') {
+    try { pd = JSON.parse(pd); } catch { return []; }
+  }
+  if (!pd || typeof pd !== 'object') return [];
+  if (pd.parameters && typeof pd.parameters === 'object') pd = pd.parameters;
+  if (Array.isArray(pd)) return pd.map((x: any) => [canonicalParamId(String(x?.id || x?.parameterId || '')), x?.value]);
+  const out: [string, any][] = [];
+  for (const [k, v] of Object.entries(pd)) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      for (const [pk, pv] of Object.entries(v as Record<string, any>)) out.push([canonicalParamId(pk), pv]);
+    } else {
+      out.push([canonicalParamId(k), v]);
+    }
+  }
+  return out;
+}
+
+const stripMarkdown = (s: string) => s.replace(/[*_#>`]+/g, '').replace(/\s+/g, ' ').trim();
+
+/** A short line from the story for quote cards: a line of dialogue if there is one, else a short sentence. */
+export function pickQuote(text: string | null | undefined): string | null {
+  if (!text) return null;
+  let paras = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  if (paras.length && /^(#|\*\*|title\s*:)/i.test(paras[0]) && paras[0].length < 120) paras = paras.slice(1);
+  paras = paras.map(stripMarkdown).filter((p) => p.length > 0);
+  if (paras.length < 2) return null;
+
+  for (const p of paras.slice(1)) {
+    const m = p.match(/[“"]([^”"]{20,140})[”"]/);
+    if (m) return m[1].trim();
+  }
+  const middle = paras.slice(1, -1).length ? paras.slice(1, -1) : paras.slice(1);
+  const sentences: string[] = [];
+  middle.forEach((p) => (p.match(/[^.!?]+[.!?]+/g) || []).forEach((s) => sentences.push(s.trim())));
+  const fits = sentences.filter((s) => s.length >= 50 && s.length <= 130);
+  if (!fits.length) return null;
+  // A medium-length sentence reads best on a card
+  return fits.reduce((best, s) => (Math.abs(s.length - 90) < Math.abs(best.length - 90) ? s : best), fits[0]);
+}
+
+const TTL_MS = 5 * 60 * 1000;
+let cache: { key: string; at: number; value: ArchiveIndex } | null = null;
+let building: Promise<ArchiveIndex> | null = null;
+
+async function stateKey(): Promise<string> {
+  const row = await dataService.get(
+    'SELECT COUNT(*) AS n, MAX(created_at) AS m, SUM(image_blob IS NOT NULL) AS i FROM generated_content'
+  );
+  return `${row?.n || 0}|${row?.m || ''}|${row?.i || 0}`;
+}
+
+async function build(key: string): Promise<ArchiveIndex> {
+  const params = await dataService.query('SELECT id, category_id FROM parameters');
+  const categoryOf: Record<string, string> = {};
+  params.forEach((p: any) => { categoryOf[p.id] = p.category_id; });
+
+  const rows = await dataService.query(
+    `SELECT id, title, fiction_content, prompt_data, metadata, created_at,
+            (image_blob IS NOT NULL) AS has_image
+     FROM generated_content
+     ORDER BY created_at DESC`
+  );
+
+  const counts: Record<string, number> = {};
+  const stories: ArchiveStory[] = rows.map((r: any) => {
+    let meta: any = null;
+    try { meta = r.metadata ? JSON.parse(r.metadata) : null; } catch { meta = null; }
+    const yearNum = Number(meta?.year);
+    const themes = new Set<string>();
+    flattenChoices(r.prompt_data).forEach(([pid]) => {
+      const theme = THEME_BY_CATEGORY[categoryOf[pid]];
+      if (theme) themes.add(theme);
+    });
+    themes.forEach((t) => { counts[t] = (counts[t] || 0) + 1; });
+    const created = new Date(r.created_at);
+    return {
+      id: r.id,
+      title: tidyTitle(r.title),
+      year: Number.isFinite(yearNum) && yearNum > 0 ? yearNum : null,
+      created_at: Number.isNaN(created.getTime()) ? String(r.created_at) : created.toISOString(),
+      has_image: Boolean(r.has_image),
+      image_thumbnail_url: r.has_image ? `/api/images/${r.id}/thumbnail` : null,
+      themes: THEMES.map((t) => t.id).filter((id) => themes.has(id)),
+      quote: pickQuote(r.fiction_content),
+      palette: Array.isArray(meta?.palette) && meta.palette.every((c: any) => /^#[0-9a-f]{6}$/i.test(String(c)))
+        ? meta.palette.slice(0, 5)
+        : null
+    };
+  });
+
+  const value: ArchiveIndex = {
+    total: stories.length,
+    themes: THEMES.map((t) => ({ id: t.id, label: t.label, count: counts[t.id] || 0 })),
+    stories
+  };
+  cache = { key, at: Date.now(), value };
+  return value;
+}
+
+export async function getArchiveIndex(): Promise<ArchiveIndex> {
+  const key = await stateKey();
+  if (cache && cache.key === key && Date.now() - cache.at < TTL_MS) return cache.value;
+  if (!building) {
+    building = build(key).finally(() => { building = null; });
+  }
+  return building;
+}
+
+/** Same shape as saved, with old test parameter ids renamed to today's ids. */
+export function canonicalizePromptData(promptData: any): any {
+  if (!promptData || typeof promptData !== 'object' || Array.isArray(promptData)) return promptData;
+  const out: Record<string, any> = {};
+  for (const [k, v] of Object.entries(promptData)) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const inner: Record<string, any> = {};
+      for (const [pk, pv] of Object.entries(v as Record<string, any>)) inner[canonicalParamId(pk)] = pv;
+      out[k] = inner;
+    } else {
+      out[canonicalParamId(k)] = v;
+    }
+  }
+  return out;
+}

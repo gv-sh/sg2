@@ -129,7 +129,9 @@ export const PixelField = ({ palette, className, cellSize = 44, blendMs = 1400 }
  * Draws the real image as large blocks that sharpen step by step (64 → 4 px blocks),
  * cropped like object-fit: cover. Calls onDone when finished (or if the image fails).
  */
-export const DevelopImage = ({ src, onDone, className, stepMs = 280 }) => {
+const DEFAULT_BLOCKS = [64, 32, 16, 8, 4];
+
+export const DevelopImage = ({ src, onDone, className, stepMs = 280, blocks: blockSizes = DEFAULT_BLOCKS }) => {
   const canvasRef = useRef(null);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
@@ -161,7 +163,7 @@ export const DevelopImage = ({ src, onDone, className, stepMs = 280 }) => {
 
       const small = document.createElement('canvas');
       const sctx = small.getContext('2d');
-      const blocks = [64, 32, 16, 8, 4];
+      const blocks = blockSizes;
 
       blocks.forEach((block, i) => {
         timers.push(setTimeout(() => {
@@ -188,7 +190,7 @@ export const DevelopImage = ({ src, onDone, className, stepMs = 280 }) => {
       cancelled = true;
       timers.forEach(clearTimeout);
     };
-  }, [src, stepMs]);
+  }, [src, stepMs, blockSizes]);
 
   return <canvas ref={canvasRef} className={className} aria-hidden="true" />;
 };

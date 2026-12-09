@@ -247,28 +247,28 @@ export const fetchStoryImage = async (storyId) => {
  */
 export const fetchPreviousGenerations = async (filters = {}) => {
   try {
-    // Convert old filter format to new API parameters
+    // Paging, year, search and sort all happen on the server
     const params = {
       page: filters.page || 1,
-      limit: filters.limit || 20
+      limit: filters.limit || 20,
+      sort: filters.sort === 'oldest' ? 'oldest' : 'newest'
     };
 
     if (filters.year) {
       params.year = parseInt(filters.year, 10);
     }
 
-    if (filters.type) {
-      params.type = filters.type;
+    if (filters.search && filters.search.trim()) {
+      params.search = filters.search.trim();
     }
 
-    // Use the content endpoint to get actual story data
     const response = await api.get('/content', { params });
 
     if (response && response.data && response.data.success) {
-      let stories = Array.isArray(response.data.data) ? response.data.data : [];
+      const rawStories = Array.isArray(response.data.data) ? response.data.data : [];
 
       // Transform API response format to frontend expected format - preserve API structure
-      stories = stories.map(story => ({
+      const stories = rawStories.map(story => ({
         id: story.id,
         title: story.title,
         content: story.content, // API returns this as 'content' already
@@ -280,25 +280,19 @@ export const fetchPreviousGenerations = async (filters = {}) => {
         metadata: story.metadata || {}
       }));
 
-      // Apply client-side search filter if provided (server doesn't support search yet)
-      if (filters.search) {
-        const searchTerm = filters.search.toLowerCase();
-        stories = stories.filter(item =>
-          (item.title && item.title.toLowerCase().includes(searchTerm))
-        );
-      }
-
-      // Sort by created date (newest first by default)
-      if (filters.sort === 'oldest') {
-        stories.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
-      } else {
-        stories.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-      }
+      const pagination = response.data.pagination || {
+        page: params.page,
+        limit: params.limit,
+        total: stories.length,
+        totalPages: 1,
+        hasNext: false,
+        hasPrev: params.page > 1
+      };
 
       return {
         success: true,
         data: stories,
-        pagination: response.data.meta
+        pagination
       };
     }
 
@@ -308,6 +302,20 @@ export const fetchPreviousGenerations = async (filters = {}) => {
     console.error('Error fetching stories from API:', error);
     // Fallback to localStorage if API fails
     return fallbackToLocalStorage(filters);
+  }
+};
+
+/**
+ * Fetch the list of story years for the library filter
+ * @returns {Promise<number[]>} Years, newest first
+ */
+export const fetchAvailableYears = async () => {
+  try {
+    const response = await api.get('/content/years');
+    return response?.data?.success && Array.isArray(response.data.data) ? response.data.data : [];
+  } catch (error) {
+    console.error('Error fetching story years:', error);
+    return [];
   }
 };
 

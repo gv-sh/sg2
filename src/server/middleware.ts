@@ -207,7 +207,11 @@ export const contentUpdateSchema = z.object({
 
 // Query schemas
 export const contentFiltersSchema = z.object({
-  limit: z.string().transform(val => parseInt(val)).pipe(z.number().min(1).max(config.get('validation.maxPageSize'))).default('20')
+  limit: z.string().transform(val => parseInt(val)).pipe(z.number().min(1).max(config.get('validation.maxPageSize'))).default('20'),
+  page: z.string().transform(val => parseInt(val)).pipe(z.number().min(1)).default('1'),
+  year: z.string().regex(/^\d{1,4}$/).transform(val => parseInt(val)).optional(),
+  search: z.string().trim().max(200).optional(),
+  sort: z.enum(['newest', 'oldest']).default('newest')
 });
 
 export const parameterFiltersSchema = z.object({

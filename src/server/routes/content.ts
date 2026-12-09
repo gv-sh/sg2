@@ -5,6 +5,7 @@
 import express, { Request, Response, NextFunction } from 'express';
 import boom from '@hapi/boom';
 import { z } from 'zod';
+import sharp from 'sharp';
 
 import { dataService, aiService } from '../services.js';
 import {
@@ -35,7 +36,8 @@ function toContentApiData(content: any): ContentApiData {
   // Determine content type based on what exists
   let contentType: 'fiction' | 'image' | 'combined';
   const hasFiction = content.fiction_content && content.fiction_content.trim().length > 0;
-  const hasImage = content.image_blob && content.image_blob.length > 0;
+  // List queries skip the blob and return has_image instead
+  const hasImage = Boolean(content.has_image) || Boolean(content.image_blob && content.image_blob.length > 0);
   
   if (hasFiction && hasImage) {
     contentType = 'combined';
@@ -50,8 +52,8 @@ function toContentApiData(content: any): ContentApiData {
     title: content.title,
     content: content.fiction_content,
     type: contentType,
-    image_original_url: content.image_blob ? `/api/images/${content.id}/original` : undefined,
-    image_thumbnail_url: content.image_blob ? `/api/images/${content.id}/thumbnail` : undefined,
+    image_original_url: hasImage ? `/api/images/${content.id}/original` : undefined,
+    image_thumbnail_url: hasImage ? `/api/images/${content.id}/thumbnail` : undefined,
     parameters: content.prompt_data,
     year: content.metadata?.year || null,
     metadata: content.metadata || undefined,
@@ -340,20 +342,37 @@ router.post('/generate', async (req: TypedRequestBody<GenerationRequestSchema>, 
 router.get('/', async (req: TypedRequestQuery<ContentFiltersSchema>, res: Response<ApiResponse<ContentApiData[]>>, next: NextFunction) => {
   try {
     const filters = contentFiltersSchema.parse(req.query);
-    const content = await dataService.getRecentContent(filters.limit || 20);
-    
-    const apiContent = content.map(toContentApiData);
-    
+    const limit = filters.limit || 20;
+    const page = filters.page || 1;
+    const { items, total } = await dataService.getContentPage({
+      page,
+      limit,
+      year: filters.year,
+      search: filters.search,
+      sort: filters.sort
+    });
+
+    const apiContent = items.map(toContentApiData);
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+
     res.json({
       success: true,
       message: 'Content retrieved successfully',
       data: apiContent,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrev: page > 1
+      },
       meta: {
-        total: apiContent.length,
+        total,
         filters: filters,
         timestamp: new Date().toISOString()
       }
-    });
+    } as any);
   } catch (error: any) {
     if (error.name === 'ZodError') {
       return next(boom.badRequest('Validation failed', error.errors));
@@ -841,20 +860,41 @@ router.get('/images/:id/original', async (req: TypedRequestParams<IdParamSchema>
 router.get('/images/:id/thumbnail', async (req: TypedRequestParams<IdParamSchema>, res: Response, next: NextFunction) => {
   try {
     const { id } = req.params;
-    const content = await dataService.getGeneratedContentById(id);
-    
-    if (!content || !content.image_blob) {
+    const data = await dataService.getThumbnailData(id);
+
+    if (!data || (!data.thumbnail && !data.original)) {
       return next(boom.notFound('Thumbnail not found'));
     }
-    
-    // Serve the original image as thumbnail (no separate thumbnail generation)
+
+    let thumbnail = data.thumbnail;
+
+    // First request for this story: make a small JPEG from the original and store it,
+    // so the library grid loads ~60 KB per card instead of the ~2 MB original
+    if (!thumbnail && data.original) {
+      try {
+        thumbnail = await sharp(data.original)
+          .resize({ width: 640, withoutEnlargement: true })
+          .jpeg({ quality: 75, mozjpeg: true })
+          .toBuffer();
+        await dataService.saveThumbnail(id, thumbnail);
+      } catch (thumbError) {
+        console.warn(`Thumbnail generation failed for ${id}, serving original:`, (thumbError as Error).message);
+        res.set({
+          'Content-Type': `image/${data.format || 'png'}`,
+          'Content-Length': data.original.length.toString(),
+          'Cache-Control': 'public, max-age=86400'
+        });
+        return res.end(data.original);
+      }
+    }
+
     res.set({
-      'Content-Type': `image/${content.image_format || 'png'}`,
-      'Content-Length': content.image_size_bytes?.toString() || '0',
+      'Content-Type': 'image/jpeg',
+      'Content-Length': thumbnail!.length.toString(),
       'Cache-Control': 'public, max-age=31536000' // 1 year cache
     });
-    
-    res.end(content.image_blob);
+
+    res.end(thumbnail);
   } catch (error: any) {
     next(boom.internal('Failed to retrieve thumbnail', error));
   }

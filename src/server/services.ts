@@ -567,6 +567,82 @@ class DataService {
     });
   }
 
+  /**
+   * Paginated story list for the library. Skips the image columns so a page
+   * loads a few KB instead of several MB; images are fetched separately by URL.
+   */
+  async getContentPage(options: {
+    page?: number;
+    limit?: number;
+    year?: number;
+    search?: string;
+    sort?: 'newest' | 'oldest';
+  } = {}): Promise<{ items: GeneratedContent[]; total: number }> {
+    const page = Math.max(1, options.page || 1);
+    const limit = Math.max(1, options.limit || 20);
+    const offset = (page - 1) * limit;
+
+    const where: string[] = [];
+    const params: any[] = [];
+    if (options.year) {
+      where.push("CAST(json_extract(metadata, '$.year') AS INTEGER) = ?");
+      params.push(options.year);
+    }
+    if (options.search) {
+      where.push('(title LIKE ? OR fiction_content LIKE ?)');
+      const term = `%${options.search}%`;
+      params.push(term, term);
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const order = options.sort === 'oldest' ? 'ASC' : 'DESC';
+
+    const countRow = await this.get(
+      `SELECT COUNT(*) AS total FROM generated_content ${whereSql}`,
+      params
+    );
+
+    const rows = await this.query(
+      `SELECT id, title, fiction_content, image_format, image_size_bytes, prompt_data, metadata, created_at,
+              (image_blob IS NOT NULL) AS has_image
+       FROM generated_content ${whereSql}
+       ORDER BY created_at ${order}
+       LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    );
+
+    const items = rows.map(item => {
+      const result: any = {
+        ...item,
+        prompt_data: item.prompt_data ? JSON.parse(item.prompt_data) : {},
+        metadata: item.metadata ? JSON.parse(item.metadata) : null,
+        created_at: new Date(item.created_at)
+      };
+      if (item.has_image) {
+        result.image_original_url = `/api/images/${item.id}/original`;
+        result.image_thumbnail_url = `/api/images/${item.id}/thumbnail`;
+      }
+      return result as GeneratedContent;
+    });
+
+    return { items, total: countRow?.total || 0 };
+  }
+
+  async getThumbnailData(id: string): Promise<{ thumbnail: Buffer | null; original: Buffer | null; format: string | null } | null> {
+    const row = await this.get(
+      'SELECT image_thumbnail, image_blob, image_format FROM generated_content WHERE id = ?',
+      [id]
+    );
+    if (!row) return null;
+    return { thumbnail: row.image_thumbnail || null, original: row.image_blob || null, format: row.image_format || null };
+  }
+
+  async saveThumbnail(id: string, thumbnail: Buffer): Promise<void> {
+    await this.run(
+      'UPDATE generated_content SET image_thumbnail = ?, thumbnail_size_bytes = ? WHERE id = ?',
+      [thumbnail, thumbnail.length, id]
+    );
+  }
+
   async updateGeneratedContent(id: string, updates: { title?: string; metadata?: Record<string, any> }): Promise<GeneratedContent> {
     const existing = await this.getGeneratedContentById(id);
 
@@ -606,19 +682,24 @@ class DataService {
   }
 
   async getAvailableYears(): Promise<number[]> {
+    // The story year is saved in metadata.year; older rows may have it in prompt_data
     const content = await this.query(
-      'SELECT prompt_data FROM generated_content WHERE prompt_data IS NOT NULL'
+      'SELECT prompt_data, metadata FROM generated_content'
     );
 
     const years = new Set<number>();
     content.forEach(item => {
-      try {
-        const promptData = JSON.parse(item.prompt_data);
-        if (promptData.year) {
-          years.add(promptData.year);
+      for (const field of [item.metadata, item.prompt_data]) {
+        if (!field) continue;
+        try {
+          const year = parseInt(JSON.parse(field)?.year, 10);
+          if (year) {
+            years.add(year);
+            break;
+          }
+        } catch (error) {
+          // Skip invalid JSON
         }
-      } catch (error) {
-        // Skip invalid JSON
       }
     });
 

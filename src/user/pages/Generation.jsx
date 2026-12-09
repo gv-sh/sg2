@@ -1,5 +1,5 @@
 // src/pages/Generation.jsx
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import StoryLibrary from '../../shared/components/user/stories/StoryLibrary';
 import StoryViewer from '../../shared/components/user/stories/StoryViewer';
@@ -57,7 +57,7 @@ const StoryView = ({
   </>
 );
 
-const LibraryView = ({ stories, setActiveStory, handleCreateNew, highlightedStoryId, loading, error, storyTitle }) => (
+const LibraryView = ({ stories, setActiveStory, handleCreateNew, highlightedStoryId, loading, loadingMore, error, storyTitle, pagination, onLoadMore, onRefresh, onFiltersChange }) => (
   <>
     <GenerationControls
       onBackToLibrary={() => {}}
@@ -69,7 +69,12 @@ const LibraryView = ({ stories, setActiveStory, handleCreateNew, highlightedStor
       onCreateNew={handleCreateNew}
       highlightedStoryId={highlightedStoryId}
       loading={loading}
+      loadingMore={loadingMore}
       error={error}
+      pagination={pagination}
+      onLoadMore={onLoadMore}
+      onRefresh={onRefresh}
+      onFiltersChange={onFiltersChange}
     />
   </>
 );
@@ -101,7 +106,12 @@ const Generation = ({
     storyTitle,
     showRecoveryBanner,
     highlightedStoryId,
-    regenerateStory
+    regenerateStory,
+    loadStories,
+    loadMoreStories,
+    pagination,
+    libraryLoading,
+    loadingMore
   } = useGeneration(
     selectedParameters,
     setSelectedParameters,
@@ -124,6 +134,16 @@ const Generation = ({
     navigate('/library', { replace: true });
   };
   
+  // The same Generation instance is reused when moving between /story and /library,
+  // so refresh the list whenever the library is opened again
+  const previousViewMode = useRef(viewMode);
+  useEffect(() => {
+    if (viewMode === 'library' && previousViewMode.current !== 'library') {
+      loadStories();
+    }
+    previousViewMode.current = viewMode;
+  }, [viewMode, loadStories]);
+
   // Use URL parameters to set the active story if on story page
   useEffect(() => {
     const determineMode = async () => {
@@ -320,9 +340,14 @@ const Generation = ({
         }}
         handleCreateNew={handleCreateNew}
         highlightedStoryId={highlightedStoryId}
-        loading={loading}
+        loading={libraryLoading}
+        loadingMore={loadingMore}
         error={error}
         storyTitle="Story Library"
+        pagination={pagination}
+        onLoadMore={loadMoreStories}
+        onRefresh={() => loadStories()}
+        onFiltersChange={loadStories}
       />
     </div>
   );

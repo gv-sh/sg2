@@ -1,11 +1,12 @@
 // src/components/stories/StoryLibrary.jsx
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Button } from '../../ui/button.tsx';
 import { Alert, AlertDescription } from '../../ui/alert.tsx';
 import { PlusCircle, AlertTriangle, RefreshCw, X } from 'lucide-react';
 import StoryCard from './StoryCard.jsx';
 import StoryFilters from './StoryFilters.jsx';
 import { EmptyLibrary, NoSearchResults } from './EmptyStates.jsx';
+import { fetchAvailableYears } from '#user/services/api.js';
 
 const StoryLibrary = ({ 
   stories, 
@@ -18,8 +19,13 @@ const StoryLibrary = ({
   loading,
   isInitialLoad,
   error,
-  pagination
+  pagination,
+  loadingMore = false,
+  onFiltersChange
 }) => {
+  // When the parent passes onFiltersChange, search/year/sort run on the server
+  // (so they cover every story, not just the pages loaded so far)
+  const serverFiltering = typeof onFiltersChange === 'function';
   // State for filtering and search
   const [searchQuery, setSearchQuery] = useState('');
   const [yearFilter, setYearFilter] = useState('');
@@ -47,8 +53,20 @@ const StoryLibrary = ({
     }
   };
   
-  // Extract years from stories
+  // Year options: ask the server for every year when paging, else use loaded stories
   useEffect(() => {
+    if (!serverFiltering) return;
+    let cancelled = false;
+    fetchAvailableYears().then(years => {
+      if (!cancelled && years.length) {
+        setAllYears([...years].map(y => parseInt(y, 10)).sort((a, b) => a - b));
+      }
+    });
+    return () => { cancelled = true; };
+  }, [serverFiltering]);
+
+  useEffect(() => {
+    if (serverFiltering) return;
     const years = new Set();
     stories?.forEach(story => {
       if (story.year) {
@@ -56,7 +74,39 @@ const StoryLibrary = ({
       }
     });
     setAllYears([...years].sort((a, b) => a - b));
-  }, [stories]);
+  }, [stories, serverFiltering]);
+
+  // Send filter changes to the server; wait for a pause in typing before searching
+  const isFirstFilterRun = useRef(true);
+  useEffect(() => {
+    if (!serverFiltering) return;
+    if (isFirstFilterRun.current) {
+      isFirstFilterRun.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      onFiltersChange({ search: searchQuery, year: yearFilter, sort: sortOrder });
+    }, searchQuery ? 400 : 0);
+    return () => clearTimeout(timer);
+  }, [searchQuery, yearFilter, sortOrder, serverFiltering]);
+
+  // Infinite scroll: load the next page when the marker below the grid comes into view
+  const loadMoreRef = useRef(null);
+  const hasNext = Boolean(pagination?.hasNext);
+  useEffect(() => {
+    const marker = loadMoreRef.current;
+    if (!marker || !hasNext || !onLoadMore || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !loadingMore) {
+          onLoadMore();
+        }
+      },
+      { rootMargin: '600px 0px' }
+    );
+    observer.observe(marker);
+    return () => observer.disconnect();
+  }, [hasNext, loadingMore, onLoadMore, stories?.length]);
 
   // Listen for storage events
   useEffect(() => {
@@ -97,6 +147,9 @@ const StoryLibrary = ({
   // Filtered stories based on search and year filter
   const filteredStories = useMemo(() => {
     let filtered = [...(stories || [])];
+
+    // The server already filtered and sorted this list
+    if (serverFiltering) return filtered;
     
     if (yearFilter) {
       filtered = filtered.filter(story => 
@@ -120,7 +173,7 @@ const StoryLibrary = ({
     }
     
     return filtered;
-  }, [stories, yearFilter, searchQuery, sortOrder]);
+  }, [stories, yearFilter, searchQuery, sortOrder, serverFiltering]);
 
   return (
     <div className="w-full px-6 pb-20">
@@ -190,7 +243,7 @@ const StoryLibrary = ({
         </Alert>
       )}
       
-      {stories && stories.length > 0 && (
+      {((stories && stories.length > 0) || searchQuery || yearFilter) && (
         <StoryFilters
           searchQuery={searchQuery}
           yearFilter={yearFilter}
@@ -203,7 +256,7 @@ const StoryLibrary = ({
         />
       )}
       
-      {!loading && (!stories || stories.length === 0) ? (
+      {!loading && (!stories || stories.length === 0) && !searchQuery && !yearFilter ? (
         <EmptyLibrary onCreateNew={onCreateNew} />
       ) : !loading && filteredStories.length === 0 ? (
         <NoSearchResults onClearFilters={clearFilters} />
@@ -226,20 +279,20 @@ const StoryLibrary = ({
               {/* Pagination Info */}
               <div className="text-sm text-muted-foreground">
                 Showing {stories.length} of {pagination.total} stories
-                {pagination.totalPages > 1 && (
-                  <span> (Page {pagination.page} of {pagination.totalPages})</span>
-                )}
               </div>
-              
-              {/* Load More Button */}
+
+              {/* Marker watched by the infinite scroll observer */}
+              <div ref={loadMoreRef} aria-hidden="true" />
+
+              {/* Load More Button (fallback if auto-loading doesn't trigger) */}
               {pagination.hasNext && (
                 <Button 
                   onClick={onLoadMore}
-                  disabled={loading}
+                  disabled={loading || loadingMore}
                   variant="outline"
                   className="flex items-center gap-2"
                 >
-                  {loading ? (
+                  {loadingMore ? (
                     <>
                       <RefreshCw className="h-4 w-4 animate-spin" />
                       Loading...

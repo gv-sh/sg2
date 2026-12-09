@@ -23,81 +23,124 @@ export const useGeneration = (
   // Ref to prevent double loading
   const storiesLoaded = useRef(false);
 
-  // Load stories from API or storage
-  const loadStories = useCallback(async () => {
-    if (loading) return;
+  // Library paging state (kept separate from `loading`, which tracks story generation)
+  const PAGE_SIZE = 20;
+  const [pagination, setPagination] = useState(null);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const libraryFiltersRef = useRef({});
+  const libraryRequestRef = useRef(0);
+  const loadingMoreRef = useRef(false);
 
-    setLoading(true);
+  // Load the first page of stories. Pass filters ({ search, year, sort }) to change them;
+  // call with no arguments to reload with the current filters.
+  const loadStories = useCallback(async (filters) => {
+    if (filters !== undefined) {
+      libraryFiltersRef.current = filters || {};
+    }
+    const requestId = ++libraryRequestRef.current;
+    const activeFilters = libraryFiltersRef.current;
+
+    setLibraryLoading(true);
     setError(null);
 
     try {
-      // Try API first
-      const response = await fetchPreviousGenerations();
+      const response = await fetchPreviousGenerations({ ...activeFilters, page: 1, limit: PAGE_SIZE });
+
+      // A newer request (e.g. the user kept typing) has started; ignore this one
+      if (requestId !== libraryRequestRef.current) return;
 
       if (response.success && response.data) {
         setStories(response.data);
+        setPagination(response.pagination || null);
         setError(null);
-        
-        // Store minimal data in cache to avoid quota issues
-        try {
-          // Limit to 5 stories, strip large data
-          const minimalStories = response.data.slice(0, 5).map(story => ({
-            id: story.id,
-            title: story.title,
-            createdAt: story.createdAt,
-            year: story.year,
-            // Store parameterValues for regeneration
-            parameterValues: story.parameterValues,
-            // Exclude content and imageData
-            isMinimal: true
-          }));
-          
-          localStorage.setItem('specgen-cached-stories', JSON.stringify(minimalStories));
-          localStorage.setItem('specgen-cached-timestamp', Date.now().toString());
-        } catch (storageError) {
-          console.warn('Storage error:', storageError.message);
-          // Clear other caches to make room
-          localStorage.removeItem('specgen-history');
+
+        // Cache a few unfiltered stories for offline fallback (no content or images)
+        const hasFilters = activeFilters.search || activeFilters.year;
+        if (!hasFilters) {
+          try {
+            const minimalStories = response.data.slice(0, 5).map(story => ({
+              id: story.id,
+              title: story.title,
+              createdAt: story.createdAt,
+              year: story.year,
+              parameterValues: story.parameterValues,
+              isMinimal: true
+            }));
+            localStorage.setItem('specgen-cached-stories', JSON.stringify(minimalStories));
+            localStorage.setItem('specgen-cached-timestamp', Date.now().toString());
+          } catch (storageError) {
+            console.warn('Storage error:', storageError.message);
+            localStorage.removeItem('specgen-history');
+          }
         }
       } else {
         throw new Error(response.error || 'Failed to load stories');
       }
     } catch (err) {
+      if (requestId !== libraryRequestRef.current) return;
       console.error('Error fetching stories:', err);
-      
+
       // Try localStorage fallback
       try {
         const cachedStoriesJSON = localStorage.getItem('specgen-cached-stories');
         if (cachedStoriesJSON) {
           const cachedStories = JSON.parse(cachedStoriesJSON);
           if (cachedStories && cachedStories.length > 0) {
-            // Add placeholder content for minimal stories
-            const displayStories = cachedStories.map(story => {
-              if (story.isMinimal) {
-                return {
-                  ...story,
-                  content: "Content unavailable in offline mode. Please reconnect to view full content.",
-                  imageData: null
-                };
-              }
-              return story;
-            });
-            
+            const displayStories = cachedStories.map(story => (story.isMinimal ? {
+              ...story,
+              content: "Content unavailable in offline mode. Please reconnect to view full content.",
+              imageData: null
+            } : story));
             setStories(displayStories);
+            setPagination(null);
             setError(null);
-            setLoading(false);
             return;
           }
         }
       } catch (cacheErr) {
         console.error('Cache error:', cacheErr);
       }
-      
-      setError('Failed to load story library. Storage quota may be exceeded.');
+
+      setError('Failed to load story library. Please check your connection and retry.');
     } finally {
-      setLoading(false);
+      if (requestId === libraryRequestRef.current) {
+        setLibraryLoading(false);
+      }
     }
-  }, [loading]);
+  }, []);
+
+  // Load the next page and append it (used by infinite scroll and the Load More button)
+  const loadMoreStories = useCallback(async () => {
+    if (loadingMoreRef.current || !pagination?.hasNext) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    const requestId = libraryRequestRef.current;
+
+    try {
+      const response = await fetchPreviousGenerations({
+        ...libraryFiltersRef.current,
+        page: (pagination.page || 1) + 1,
+        limit: PAGE_SIZE
+      });
+
+      // Filters changed while this page was loading; drop it
+      if (requestId !== libraryRequestRef.current) return;
+
+      if (response.success && response.data) {
+        setStories(prev => {
+          const seen = new Set(prev.map(s => s.id));
+          return [...prev, ...response.data.filter(s => !seen.has(s.id))];
+        });
+        setPagination(response.pagination || null);
+      }
+    } catch (err) {
+      console.error('Error loading more stories:', err);
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [pagination]);
 
   // Load stories only once when component mounts
   useEffect(() => {
@@ -376,6 +419,10 @@ export const useGeneration = (
     lastGeneratedStoryId,
     handleGeneration,
     regenerateStory,
-    loadStories
+    loadStories,
+    loadMoreStories,
+    pagination,
+    libraryLoading,
+    loadingMore
   };
 };

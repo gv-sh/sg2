@@ -71,6 +71,24 @@ export function tidyTitle(raw: string): string {
   return t;
 }
 
+/** Words along a slider, from parameter_config.labels; falls back to the two end labels */
+export function sliderWords(cfg: any): { label: string; meaning?: string }[] {
+  if (cfg && Array.isArray(cfg.labels) && cfg.labels.length >= 2) {
+    return cfg.labels
+      .map((l: any) => (typeof l === 'string' ? { label: l } : l))
+      .filter((l: any) => l && l.label);
+  }
+  if (cfg && cfg.minLabel && cfg.maxLabel) return [{ label: cfg.minLabel }, { label: cfg.maxLabel }];
+  return [];
+}
+
+/** Which word a slider value is closest to (words are spread evenly from min to max) */
+export function nearestWordIndex(value: number, min: number, max: number, count: number): number {
+  if (count < 2 || max === min) return 0;
+  const t = Math.min(1, Math.max(0, (value - min) / (max - min)));
+  return Math.round(t * (count - 1));
+}
+
 class DataService {
   private db: sqlite3.Database | null = null;
   private dbPath: string;
@@ -116,6 +134,21 @@ class DataService {
     if (!tableCheck) {
       // Create all tables
       await this.createDatabaseSchema();
+    }
+    await this.ensureColumns();
+  }
+
+  /**
+   * Add any columns that came after a database was created. Each is added empty,
+   * so existing rows (and the stories made from them) are unchanged.
+   */
+  private async ensureColumns(): Promise<void> {
+    for (const { table, column, definition } of schema.ADDED_COLUMNS) {
+      const cols = await this.query(`PRAGMA table_info(${table})`);
+      if (!cols.some((c: any) => c.name === column)) {
+        await this.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+        console.log(`Added column ${table}.${column}`);
+      }
     }
   }
 
@@ -245,13 +278,14 @@ class DataService {
       `SELECT c.*, COUNT(p.id) as parameter_count
        FROM categories c 
        LEFT JOIN parameters p ON c.id = p.category_id 
-       GROUP BY c.id, c.name, c.description, c.created_at
+       GROUP BY c.id
        ORDER BY c.name ASC`
     );
     return categories.map(category => ({
       id: category.id,
       name: category.name,
       description: category.description,
+      summary: category.summary || '',
       created_at: new Date(category.created_at),
       parameter_count: category.parameter_count || 0
     }));
@@ -264,6 +298,7 @@ class DataService {
       id: category.id,
       name: category.name,
       description: category.description,
+      summary: category.summary || '',
       created_at: new Date(category.created_at)
     };
   }
@@ -271,12 +306,13 @@ class DataService {
   async createCategory(categoryData: CategoryData): Promise<Category> {
     const id = categoryData.id || this.generateId(categoryData.name);
     await this.run(
-      `INSERT INTO categories (id, name, description)
-       VALUES (?, ?, ?)`,
+      `INSERT INTO categories (id, name, description, summary)
+       VALUES (?, ?, ?, ?)`,
       [
         id,
         categoryData.name,
-        categoryData.description || ''
+        categoryData.description || '',
+        categoryData.summary || ''
       ]
     );
     return await this.getCategoryById(id);
@@ -285,10 +321,11 @@ class DataService {
   async updateCategory(id: string, updates: Partial<CategoryData>): Promise<Category> {
     const existing = await this.getCategoryById(id);
     await this.run(
-      `UPDATE categories SET name = ?, description = ? WHERE id = ?`,
+      `UPDATE categories SET name = ?, description = ?, summary = ? WHERE id = ?`,
       [
         updates.name || existing.name,
         updates.description !== undefined ? updates.description : existing.description,
+        updates.summary !== undefined ? updates.summary : existing.summary,
         id
       ]
     );
@@ -345,8 +382,8 @@ class DataService {
     await this.getCategoryById(parameterData.category_id); // Verify category exists
 
     await this.run(
-      `INSERT INTO parameters (id, name, description, type, category_id, parameter_values, parameter_config)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO parameters (id, name, description, type, category_id, parameter_values, parameter_config, question, today)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         parameterData.name,
@@ -354,7 +391,9 @@ class DataService {
         parameterData.type,
         parameterData.category_id,
         parameterData.parameter_values ? JSON.stringify(parameterData.parameter_values) : null,
-        (parameterData as any).parameter_config ? JSON.stringify((parameterData as any).parameter_config) : null
+        (parameterData as any).parameter_config ? JSON.stringify((parameterData as any).parameter_config) : null,
+        parameterData.question || '',
+        parameterData.today || ''
       ]
     );
     return await this.getParameterById(id);
@@ -455,7 +494,7 @@ class DataService {
     }
 
     await this.run(
-      `UPDATE parameters SET name = ?, description = ?, type = ?, category_id = ?, parameter_values = ?, parameter_config = ? WHERE id = ?`,
+      `UPDATE parameters SET name = ?, description = ?, type = ?, category_id = ?, parameter_values = ?, parameter_config = ?, question = ?, today = ? WHERE id = ?`,
       [
         updates.name || existing.name,
         updates.description !== undefined ? updates.description : existing.description,
@@ -463,6 +502,8 @@ class DataService {
         updates.category_id || existing.category_id,
         parameterValues,
         parameterConfig,
+        updates.question !== undefined ? updates.question : (existing.question || ''),
+        updates.today !== undefined ? updates.today : (existing.today || ''),
         id
       ]
     );
@@ -1467,7 +1508,7 @@ Build the story around this scene. Keep its place, its people and this moment co
 
           if (paramId.startsWith('narrative-')) {
             narrativeLines.push(line);
-            if (paramId === 'narrative-point-of-view') hasPointOfView = true;
+            if (paramId.endsWith('point-of-view')) hasPointOfView = true; // the id is narrative-style-point-of-view
           } else {
             worldLines.push(line);
           }
@@ -1547,6 +1588,15 @@ Build the story around this scene. Keep its place, its people and this moment co
       const cfg = paramDef.parameter_config;
       const min = cfg.min ?? 0;
       const max = cfg.max ?? 100;
+      // Sliders with words: send the nearest word and what it means, so the story
+      // shows the idea rather than a number
+      const words = sliderWords(cfg);
+      if (words.length >= 2 && typeof value === 'number') {
+        const i = nearestWordIndex(value, min, max, words.length);
+        const w = words[i];
+        const scale = `on a scale from ${words[0].label} to ${words[words.length - 1].label}`;
+        return w.meaning ? `${w.label} (${w.meaning}), ${scale}` : `${w.label}, ${scale}`;
+      }
       if (cfg.minLabel && cfg.maxLabel) {
         return `${value} on a scale from ${min} (${cfg.minLabel}) to ${max} (${cfg.maxLabel})`;
       }
@@ -1555,8 +1605,9 @@ Build the story around this scene. Keep its place, its people and this moment co
 
     if ((paramDef?.type === 'select' || paramDef?.type === 'radio')
       && Array.isArray(paramDef.parameter_values)) {
-      const match = paramDef.parameter_values.find((opt: any) => opt.id === value);
-      if (match && match.label) return match.label;
+      // Stories store the option's label (older ones may hold its id)
+      const match = paramDef.parameter_values.find((opt: any) => opt.id === value || opt.label === value);
+      if (match && match.label) return match.meaning ? `${match.label} (${match.meaning})` : match.label;
     }
 
     if (typeof value === 'boolean') return value ? 'Yes' : 'No';

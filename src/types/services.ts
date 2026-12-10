@@ -12,6 +12,7 @@ export interface Category {
   id: string;
   name: string;
   description: string;
+  summary?: string;
   created_at: Date;
 }
 
@@ -23,6 +24,9 @@ export interface Parameter {
   category_id: string;
   category_name?: string;
   parameter_values: any[] | null;
+  parameter_config?: any;
+  question?: string;
+  today?: string;
   created_at: Date;
 }
 
@@ -52,6 +56,7 @@ export interface CategoryData {
   id?: string;
   name: string;
   description?: string;
+  summary?: string;
 }
 
 export interface ParameterData {
@@ -61,6 +66,8 @@ export interface ParameterData {
   type: 'select' | 'radio' | 'text' | 'boolean' | 'range';
   category_id: string;
   parameter_values?: any[] | { on: string; off: string };
+  question?: string;
+  today?: string;
 }
 
 export interface ContentData {

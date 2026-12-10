@@ -27,7 +27,8 @@ export const TABLES: TablesDefinition = {
       'id TEXT PRIMARY KEY',
       'name TEXT NOT NULL UNIQUE',
       'description TEXT DEFAULT \'\'',
-      'created_at DATETIME DEFAULT CURRENT_TIMESTAMP'
+      'created_at DATETIME DEFAULT CURRENT_TIMESTAMP',
+      'summary TEXT DEFAULT \'\''
     ],
     indexes: [
       'CREATE INDEX idx_categories_name ON categories(name)'
@@ -45,6 +46,8 @@ export const TABLES: TablesDefinition = {
       'parameter_values TEXT',
       'parameter_config TEXT',
       'created_at DATETIME DEFAULT CURRENT_TIMESTAMP',
+      'question TEXT DEFAULT \'\'',
+      'today TEXT DEFAULT \'\'',
       'FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE'
     ],
     indexes: [
@@ -235,12 +238,26 @@ export function getSchemaInitSQL(ifNotExists = false): string[] {
 }
 
 /**
+ * Columns added after a table was first created. Databases made before them
+ * gain each one, empty, the next time the server starts (see ensureColumns).
+ * Existing rows are untouched.
+ */
+export const ADDED_COLUMNS: { table: string; column: string; definition: string }[] = [
+  // A one-line plain explanation of a layer (category), shown on Create Story
+  { table: 'categories', column: 'summary', definition: "TEXT DEFAULT ''" },
+  // The building block (parameter) as a plain question: "How do people pay for things?"
+  { table: 'parameters', column: 'question', definition: "TEXT DEFAULT ''" },
+  // Where the real world is today: "India uses the rupee, which is fiat money."
+  { table: 'parameters', column: 'today', definition: "TEXT DEFAULT ''" }
+];
+
+/**
  * Schema validation helper
  * Returns the expected fields for each table
  */
 export const EXPECTED_FIELDS: ExpectedFields = {
-  categories: ['id', 'name', 'description', 'created_at'],
-  parameters: ['id', 'name', 'description', 'type', 'category_id', 'parameter_values', 'parameter_config', 'created_at'],
+  categories: ['id', 'name', 'description', 'created_at', 'summary'],
+  parameters: ['id', 'name', 'description', 'type', 'category_id', 'parameter_values', 'parameter_config', 'created_at', 'question', 'today'],
   generated_content: ['id', 'title', 'fiction_content', 'image_blob', 'image_thumbnail', 'image_format', 'image_size_bytes', 'thumbnail_size_bytes', 'prompt_data', 'metadata', 'created_at'],
   settings: ['key', 'value', 'data_type']
 };
@@ -250,6 +267,7 @@ export default {
   TABLES,
   DEFAULT_SETTINGS,
   EXPECTED_FIELDS,
+  ADDED_COLUMNS,
   createTableSQL,
   createIndexesSQL,
   getTableNames,

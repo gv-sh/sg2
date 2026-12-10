@@ -23,6 +23,44 @@ function Parameters() {
   const [isLoading, setIsLoading] = useState(false);
   const toast = useToast();
 
+  // The parameter being edited or added, and a setter for whichever it is
+  const current = editingParameter || newParameter;
+  const setCurrent = (next) => (editingParameter ? setEditingParameter(next) : setNewParameter(next));
+  const currentConfig = typeof current.parameter_config === 'object' && current.parameter_config ? current.parameter_config : {};
+  const currentWords = Array.isArray(currentConfig.labels) ? currentConfig.labels : [];
+
+  // Option meanings and the "today" tick (only one option can be today)
+  const updateOption = (index, changes) => {
+    const values = (Array.isArray(current.parameter_values) ? current.parameter_values : []).map((v, i) => {
+      const opt = typeof v === 'string' ? { label: v } : { ...v };
+      if (changes.today === true && i !== index) delete opt.today;
+      if (i !== index) return opt;
+      const next = { ...opt, ...changes };
+      if (!next.today) delete next.today;
+      if (!next.meaning) delete next.meaning;
+      return next;
+    });
+    setCurrent({ ...current, parameter_values: values });
+  };
+
+  // Slider words: the slider snaps to them, and the first and last fill the end labels
+  const setWords = (words) => {
+    const cfg = { ...currentConfig };
+    const min = cfg.min === '' || cfg.min === undefined ? 0 : Number(cfg.min);
+    const max = cfg.max === '' || cfg.max === undefined ? 100 : Number(cfg.max);
+    if (words.length) {
+      cfg.labels = words;
+      cfg.min = min;
+      cfg.max = max;
+      if (words.length > 1) cfg.step = (max - min) / (words.length - 1);
+      cfg.minLabel = words[0].label;
+      cfg.maxLabel = words[words.length - 1].label;
+    } else {
+      delete cfg.labels;
+    }
+    setCurrent({ ...current, parameter_config: cfg });
+  };
+
   const fetchCategories = useCallback(async () => {
     try {
       const response = await axios.get(`${config.API_URL}/api/admin/categories`);
@@ -216,7 +254,7 @@ function Parameters() {
           setEditingParameter(null);
         }}
       >
-        <DialogContent className="sm:max-w-[700px]">
+        <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-xl">{editingParameter ? 'Edit Parameter' : 'Add New Parameter'}</DialogTitle>
           </DialogHeader>
@@ -369,6 +407,30 @@ function Parameters() {
                   />
                   <p className="text-xs text-muted-foreground">A detailed description helps users understand the purpose and impact of this parameter</p>
                 </div>
+
+                <div className="space-y-2">
+                  <label htmlFor="parameterQuestion" className="text-sm font-medium">Plain question</label>
+                  <Input
+                    id="parameterQuestion"
+                    placeholder="e.g. How do people pay for things?"
+                    maxLength={200}
+                    value={current.question || ''}
+                    onChange={(e) => setCurrent({ ...current, question: e.target.value })}
+                  />
+                  <p className="text-xs text-muted-foreground">Shown under the name on Create Story, in words a 15-year-old knows.</p>
+                </div>
+
+                <div className="space-y-2">
+                  <label htmlFor="parameterToday" className="text-sm font-medium">Today</label>
+                  <Input
+                    id="parameterToday"
+                    placeholder="e.g. India uses the rupee, which is fiat money."
+                    maxLength={300}
+                    value={current.today || ''}
+                    onChange={(e) => setCurrent({ ...current, today: e.target.value })}
+                  />
+                  <p className="text-xs text-muted-foreground">Where the real world is now. Leave empty where that would be a matter of opinion.</p>
+                </div>
                 
                 
                 {((editingParameter && ['select', 'radio'].includes(editingParameter.type)) || 
@@ -412,10 +474,29 @@ function Parameters() {
                     {/* Values list or empty state */}
                     {((editingParameter && Array.isArray(editingParameter.parameter_values) && editingParameter.parameter_values.length > 0) || 
                       (!editingParameter && newParameter.parameter_values.length > 0)) ? (
-                      <div className="rounded-none border divide-y mt-2 max-h-[150px] overflow-y-auto bg-muted/30">
+                      <div className="rounded-none border divide-y mt-2 max-h-[300px] overflow-y-auto bg-muted/30">
                         {(editingParameter ? editingParameter.parameter_values : newParameter.parameter_values).map((value, index) => (
-                          <div key={index} className="flex justify-between items-center p-3 hover:bg-muted/50 transition-colors">
-                            <span className="text-sm font-medium">{value.label || value}</span>
+                          <div key={index} className="flex items-start gap-3 p-3 hover:bg-muted/50 transition-colors">
+                            <div className="flex-1 space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-medium">{value.label || value}</span>
+                                <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                  <input
+                                    type="checkbox"
+                                    checked={!!value.today}
+                                    onChange={(e) => updateOption(index, { today: e.target.checked })}
+                                  />
+                                  Today
+                                </label>
+                              </div>
+                              <Input
+                                placeholder="What it means, in one plain line"
+                                maxLength={300}
+                                value={value.meaning || ''}
+                                onChange={(e) => updateOption(index, { meaning: e.target.value })}
+                                className="h-8 text-xs"
+                              />
+                            </div>
                             <Button
                               type="button"
                               variant="destructive-ghost"
@@ -669,6 +750,53 @@ function Parameters() {
                       </div>
                     </div>
                     <p className="text-xs text-muted-foreground">Configure the range slider limits, step, and optional endpoint labels</p>
+
+                    <div className="space-y-2 border-t pt-4">
+                      <label className="text-sm font-medium">Words along the slider</label>
+                      <p className="text-xs text-muted-foreground">Five words is the house style. The slider snaps to them, spread evenly from min to max; the first and last fill the end labels.</p>
+                      {currentWords.map((w, i) => (
+                        <div key={i} className="flex items-start gap-2">
+                          <span className="w-5 pt-2 text-right text-xs text-muted-foreground">{i + 1}</span>
+                          <div className="flex-1 space-y-1">
+                            <Input
+                              placeholder="Word, e.g. lush"
+                              value={w.label || ''}
+                              onChange={(e) => setWords(currentWords.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
+                              className="h-8 text-sm"
+                            />
+                            <Input
+                              placeholder="What it means, in one plain line"
+                              maxLength={300}
+                              value={w.meaning || ''}
+                              onChange={(e) => setWords(currentWords.map((x, j) => (j === i ? { ...x, meaning: e.target.value } : x)))}
+                              className="h-8 text-xs"
+                            />
+                          </div>
+                          <Button type="button" variant="destructive-ghost" size="xs" onClick={() => setWords(currentWords.filter((_, j) => j !== i))}>
+                            Remove
+                          </Button>
+                        </div>
+                      ))}
+                      <div className="flex items-center gap-3">
+                        <Button type="button" variant="outline" size="xs" onClick={() => setWords([...currentWords, { label: '' }])}>
+                          Add a word
+                        </Button>
+                        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                          Today at
+                          <Input
+                            type="number"
+                            placeholder="none"
+                            value={currentConfig.today ?? ''}
+                            onChange={(e) => {
+                              const cfg = { ...currentConfig };
+                              if (e.target.value === '') delete cfg.today; else cfg.today = Number(e.target.value);
+                              setCurrent({ ...current, parameter_config: cfg });
+                            }}
+                            className="h-8 w-20 text-xs"
+                          />
+                        </label>
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>

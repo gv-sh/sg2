@@ -12,49 +12,49 @@ const GuidedTour = ({ onClose }) => {
   const steps = [
     {
       title: "Welcome",
-      content: "A space where your choices shape the future. Select world building parameters and the AI will weave them into a speculative story inspired by the world you imagine.",
+      content: "A space where your choices shape the future. Pick a year, build a world from its building blocks, and the AI will weave them into a speculative story set there.",
       position: "center",
       icon: <Sparkles className="h-4 w-4 text-primary" />,
       target: null // No highlight for welcome step
     },
     {
-      title: "Browse Categories",
-      content: "Start by selecting a category from the left panel. Each category contains unique parameters to build your story.",
+      title: "Pick a Layer",
+      content: "A world is built in layers, from the ground up. Pick one on the left: Environment, Society, Economics and more.",
       position: "left",
       icon: <BookOpen className="h-4 w-4 text-primary" />,
       target: '[data-tour="categories-panel"]' // Left panel
     },
     {
-      title: "Explore Parameters",
-      content: "After choosing a category, explore through the parameters in the middle panel and add the ones you'd like to incorporate into your story.",
+      title: "Add Building Blocks",
+      content: "Each layer has building blocks in the middle. Add the ones that matter in your world. Each one asks a plain question.",
       position: "center-left",
       icon: <Layers className="h-4 w-4 text-primary" />,
       target: '[data-tour="parameters-panel"]' // Middle panel
     },
     {
-      title: "Multiple Categories",
-      content: "You can select parameters from multiple different categories. Simply click on another category to explore its parameters.",
+      title: "Many Layers",
+      content: "Add building blocks from as many layers as you like. The count beside each layer shows how many you have picked.",
       position: "left",
       icon: <Boxes className="h-4 w-4 text-primary" />,
       target: '[data-tour="categories-panel"]' // Left panel again
     },
     {
-      title: "Configure Parameters",
-      content: "Adjust your selected parameters in the right panel to fine-tune how your story will be crafted.",
+      title: "Shape Your World",
+      content: "Make your choices on the right. Each choice shows what it means, and \"today\" marks where the real world is now.",
       position: "center-right",
       icon: <Settings2 className="h-4 w-4 text-primary" />,
       target: '[data-tour="selected-parameters-panel"]' // Right panel
     },
     {
-      title: "Randomize Options",
-      content: "Can't decide? Use the randomize buttons to quickly generate parameter values.",
+      title: "Surprise Me",
+      content: "Can't decide? Surprise me picks a year and some building blocks for you. You can change any of them after.",
       position: "right",
       icon: <Dices className="h-4 w-4 text-primary" />,
       target: '[data-tour="selected-parameters-panel"]' // Right panel
     },
     {
       title: "Generate Content",
-      content: "Choose the year you want your story to take place in, then click Generate to create a story and visual based on your selected parameters.",
+      content: "When your world is ready, Generate creates a story and a picture of it, set in the year at the top.",
       position: "center",
       icon: <ZoomIn className="h-4 w-4 text-primary" />,
       target: '[data-tour="generate-button"]' // Generate button specifically

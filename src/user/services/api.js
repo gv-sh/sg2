@@ -68,6 +68,16 @@ export const fetchParameters = async (categoryId) => {
   }
 };
 
+/** Every building block (parameter) in every layer, for Create Story and Surprise me */
+export const fetchAllParameters = async () => {
+  const cacheKey = 'parameters_all';
+  const cachedData = apiCache.get(cacheKey);
+  if (cachedData) return cachedData;
+  const response = await api.get('/parameters');
+  apiCache.set(cacheKey, response.data, 5 * 60 * 1000);
+  return response.data;
+};
+
 /**
  * Generate content based on selected parameters
  * @param {Object} parameterValues - Object with category IDs and their parameter values

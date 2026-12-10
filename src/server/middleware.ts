@@ -45,7 +45,8 @@ export const uploadMiddleware = multer({
 // Category schemas
 export const categorySchema = z.object({
   name: z.string().min(1, 'Name is required').max(config.get('validation.maxNameLength')),
-  description: z.string().max(config.get('validation.maxDescriptionLength')).default('')
+  description: z.string().max(config.get('validation.maxDescriptionLength')).default(''),
+  summary: z.string().max(200).optional()
 });
 
 export const categoryUpdateSchema = categorySchema.partial().refine(
@@ -54,24 +55,38 @@ export const categoryUpdateSchema = categorySchema.partial().refine(
 );
 
 // Parameter schemas
+// An option of a radio/dropdown building block. meaning: one plain line on what it
+// is; today: true for the option closest to the real world now.
 const parameterValueSchema = z.object({
   label: z.string(),
-  id: z.string().optional()
+  id: z.string().optional(),
+  meaning: z.string().max(300).optional(),
+  today: z.boolean().optional()
 });
 
+// Slider settings. labels: the words spread evenly along the slider (five is the
+// house style), each with an optional meaning. today: where the real world sits,
+// in the slider's own units.
 const parameterConfigSchema = z.object({
   min: z.number().optional(),
   max: z.number().optional(),
   step: z.number().optional(),
   minLabel: z.string().optional(),
-  maxLabel: z.string().optional()
+  maxLabel: z.string().optional(),
+  labels: z.array(z.object({ label: z.string(), meaning: z.string().max(300).optional() })).optional(),
+  today: z.number().optional()
 });
+
+const questionField = z.string().max(200).optional();
+const todayField = z.string().max(300).optional();
 
 export const parameterSchema = z.object({
   name: z.string().min(1, 'Name is required').max(config.get('validation.maxNameLength')),
   description: z.string().max(config.get('validation.maxDescriptionLength')).default(''),
   type: z.enum(['select', 'radio', 'text', 'range', 'boolean']),
   category_id: z.string().min(1, 'Category ID is required'),
+  question: questionField,
+  today: todayField,
   parameter_config: parameterConfigSchema.optional(),
   parameter_values: z.union([
     z.array(parameterValueSchema),
@@ -128,7 +143,9 @@ export const parameterUpdateSchema = z.object({
   description: z.string().max(config.get('validation.maxDescriptionLength')).optional(),
   type: z.enum(['select', 'radio', 'text', 'range', 'boolean']).optional(),
   category_id: z.string().min(1, 'Category ID is required').optional(), // Allow category_id in updates
-  parameter_config: parameterConfigSchema.optional(),
+  question: questionField,
+  today: todayField,
+  parameter_config: parameterConfigSchema.nullable().optional(),
   parameter_values: z.any().optional() // Accept any parameter_values during updates - service layer validates compatibility
 });
 // No superRefine for updates - let service layer handle all parameter_values compatibility

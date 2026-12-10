@@ -1,9 +1,7 @@
 // src/routes/AppRoutes.jsx
 import { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import ResponsiveLayout, { Column } from '../../shared/components/user/layout/ResponsiveLayout';
 import GuidedTour from '../../shared/components/user/GuidedTour';
-import { randomizeParameterValue } from '../utils/parameterUtils';
 
 // Loading Spinner Component
 const LoadingSpinner = () => (
@@ -14,9 +12,7 @@ const LoadingSpinner = () => (
 
 // Lazy load pages for better performance
 const Landing = lazy(() => import('../pages/Landing'));
-const Categories = lazy(() => import('../pages/Categories'));
-const Parameters = lazy(() => import('../pages/Parameters'));
-const SelectedParameters = lazy(() => import('../pages/SelectedParameters'));
+const CreateStory = lazy(() => import('../pages/CreateStory'));
 const Generation = lazy(() => import('../pages/Generation'));
 const About = lazy(() => import('../pages/About'));
 
@@ -51,35 +47,6 @@ const AppRoutes = ({
     sessionStorage.removeItem('specgen-story-year');
   };
 
-  const handleParameterSelect = (parameter) => {
-    // Find existing parameter or add new one
-    const existingIndex = selectedParameters.findIndex(p => p.id === parameter.id);
-    
-    if (existingIndex >= 0) {
-      // Update existing parameter
-      setSelectedParameters(prev =>
-        prev.map((p, index) =>
-          index === existingIndex ? parameter : p
-        )
-      );
-    } else {
-      // Add new parameter
-      setSelectedParameters(prev => [...prev, parameter]);
-    }
-  };
-
-  const handleParameterRemove = (parameterId) => {
-    setSelectedParameters(prev => prev.filter(p => p.id !== parameterId));
-  };
-
-  const handleParameterValueUpdate = (parameterId, newValue) => {
-    setSelectedParameters(prev =>
-      prev.map(param =>
-        param.id === parameterId ? { ...param, value: newValue } : param
-      )
-    );
-  };
-
   // Navigation handlers
   const handleNavigateToGenerate = (storyYear) => {
     // Store generation request details in session storage to handle page refreshes
@@ -109,44 +76,16 @@ const AppRoutes = ({
           </Suspense>
         } />
 
-        {/* Parameters Page */}
+        {/* Create Story */}
         <Route path="/parameters" element={
-          <ResponsiveLayout>
-            {/* Category Selection Column */}
-            <Column span={4} mobileOrder={1} tabletSpan={2} position="left" data-tour="categories-panel">
-              <Suspense fallback={<LoadingSpinner />}>
-                <Categories
-                  selectedCategory={selectedCategory}
-                  onCategorySelect={setSelectedCategory}
-                />
-              </Suspense>
-            </Column>
-
-            {/* Parameter List Column */}
-            <Column span={4} mobileOrder={3} tabletSpan={2} position="middle" data-tour="parameters-panel">
-              <Suspense fallback={<LoadingSpinner />}>
-                <Parameters
-                  selectedCategory={selectedCategory}
-                  selectedParameters={selectedParameters}
-                  onParameterSelect={handleParameterSelect}
-                  onParameterRemove={handleParameterRemove}
-                />
-              </Suspense>
-            </Column>
-
-            {/* Selected Parameters Column */}
-            <Column span={8} mobileOrder={2} tabletSpan={4} position="right" data-tour="selected-parameters-panel">
-              <Suspense fallback={<LoadingSpinner />}>
-                <SelectedParameters
-                  parameters={selectedParameters}
-                  onRemoveParameter={handleParameterRemove}
-                  onUpdateParameterValue={handleParameterValueUpdate}
-                  onNavigateToGenerate={handleNavigateToGenerate}
-                  onShowTour={() => setShowTour(true)}
-                />
-              </Suspense>
-            </Column>
-          </ResponsiveLayout>
+          <Suspense fallback={<LoadingSpinner />}>
+            <CreateStory
+              selectedParameters={selectedParameters}
+              setSelectedParameters={setSelectedParameters}
+              onNavigateToGenerate={handleNavigateToGenerate}
+              onShowTour={() => setShowTour(true)}
+            />
+          </Suspense>
         } />
 
         <Route path="/generating" element={

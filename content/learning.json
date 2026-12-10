@@ -1,0 +1,401 @@
+{
+  "_about": "Plain-language content for Create Story: a one-line summary per layer, and per building block a question, a line on where the world is today, a meaning for each option, and five words for each slider. Apply with: npx tsx scripts/apply-content.ts content/learning.json. Options are matched by their label. This is a starter set; the full set comes from the content sheet.",
+  "layers": {
+    "environment": "The land, water, air, plants and animals",
+    "society": "How people live together: families, communities, beliefs",
+    "economics": "How people earn, spend and share what they have",
+    "politics": "Who holds power and how decisions get made",
+    "legal": "The rules, who makes them, and what happens when they're broken",
+    "technology": "The tools and machines people use, and how far they've gone",
+    "narrative-style": "Who speaks, the mood, the shape of the story"
+  },
+  "blocks": {
+    "economics-currency-type": {
+      "question": "How do people pay for things?",
+      "today": "India uses the rupee, which is fiat money.",
+      "options": {
+        "Commodity Backed": { "meaning": "Money you can swap for something real, like gold." },
+        "Fiat": { "meaning": "Money a government prints and promises is worth something.", "today": true },
+        "Crypto Currency": { "meaning": "Digital money kept on a shared computer record, with no government behind it." },
+        "Resource-backed": { "meaning": "Money tied to something everyone needs, like water, energy or land." },
+        "Barter": { "meaning": "No money at all. People trade things or work directly." }
+      }
+    },
+    "economics-economic-ideology": {
+      "question": "What big idea runs the economy?",
+      "options": {
+        "Capitalism": { "meaning": "People and companies own businesses and compete to make a profit." },
+        "Socialism": { "meaning": "Important industries are shared or run for everyone, and wealth is spread out." },
+        "Communism": { "meaning": "Everything is owned in common and shared by need, with no private businesses." },
+        "Feudalism": { "meaning": "A few lords own the land, and everyone else works it for them." },
+        "Anarchism": { "meaning": "No rulers or bosses. People organise work themselves." }
+      }
+    },
+    "economics-equity": {
+      "question": "How fairly are things shared?",
+      "words": [
+        { "label": "deeply unfair", "meaning": "A few have almost everything; most struggle." },
+        { "label": "unequal", "meaning": "Big gaps between rich and poor." },
+        { "label": "mixed", "meaning": "Some fairness, some big gaps." },
+        { "label": "fair", "meaning": "Most people get a fair share and a fair chance." },
+        { "label": "equal", "meaning": "Wealth and chances are shared almost evenly." }
+      ]
+    },
+    "economics-infrastructure": {
+      "question": "How well do roads, power and networks work?",
+      "options": {
+        "Underdeveloped": { "meaning": "Few roads, patchy power, little internet." },
+        "Developing": { "meaning": "Improving fast, but not everyone is connected yet." },
+        "Advanced": { "meaning": "Reliable roads, power and internet almost everywhere." },
+        "Hyper-Connected": { "meaning": "Everything and everyone is linked all the time." }
+      }
+    },
+    "economics-innovation-rate": {
+      "question": "How fast do new ideas and inventions appear?",
+      "options": {
+        "Stagnant": { "meaning": "Almost nothing new. Life stays the same for generations." },
+        "Slow": { "meaning": "New things arrive now and then." },
+        "Moderate": { "meaning": "A steady flow of new tools and ideas." },
+        "Rapid": { "meaning": "Big changes every few years." },
+        "Exponential": { "meaning": "Change speeds up so fast it is hard to keep up." }
+      }
+    },
+    "economics-market-structure": {
+      "question": "Who sells things: many small shops or a few giants?",
+      "words": [
+        { "label": "many small sellers", "meaning": "Lots of small shops and makers compete." },
+        { "label": "mostly small", "meaning": "Small sellers, with a few big ones." },
+        { "label": "mixed", "meaning": "Big companies and small shops side by side." },
+        { "label": "a few big players", "meaning": "A handful of large companies sell most things." },
+        { "label": "one giant", "meaning": "One company or platform controls the market." }
+      ]
+    },
+    "economics-monetory-control": {
+      "question": "Who controls the money?",
+      "words": [
+        { "label": "central bank", "meaning": "One national bank decides how much money there is." },
+        { "label": "mostly central", "meaning": "Mostly managed by a central bank, with some alternatives." },
+        { "label": "shared", "meaning": "Banks and other systems share control." },
+        { "label": "mostly spread out", "meaning": "Mostly digital systems no single body controls." },
+        { "label": "decentralised", "meaning": "No one is in charge; money runs on shared networks." }
+      ]
+    },
+    "economics-ownership-models": {
+      "question": "Who owns land, homes and factories?",
+      "options": {
+        "Private": { "meaning": "Individuals and companies own them." },
+        "Cooperative": { "meaning": "The people who work or live there own them together." },
+        "State-owned": { "meaning": "The government owns them." },
+        "Communal": { "meaning": "The whole community owns them and shares the use." }
+      }
+    },
+    "economics-regulations": {
+      "question": "How many rules does business have to follow?",
+      "words": [
+        { "label": "almost none", "meaning": "Businesses do as they like." },
+        { "label": "light", "meaning": "A few basic rules." },
+        { "label": "balanced", "meaning": "Rules where they are needed, freedom elsewhere." },
+        { "label": "strict", "meaning": "Many rules and close checks." },
+        { "label": "total control", "meaning": "Authorities decide almost everything businesses do." }
+      ]
+    },
+    "economics-resource-accesibility": {
+      "question": "Who gets to use the world's resources?",
+      "options": {
+        "Open-access": { "meaning": "Anyone can use them." },
+        "Regulated": { "meaning": "Everyone can use them, within fair rules." },
+        "Restricted": { "meaning": "Only some people are allowed." },
+        "Monopolized": { "meaning": "One group or company controls them all." }
+      }
+    },
+    "economics-resource-availability": {
+      "question": "How much is there to go around?",
+      "options": {
+        "Extremely Scarce": { "meaning": "Almost nothing. People fight to survive." },
+        "Scarce": { "meaning": "Not enough for everyone." },
+        "Balanced": { "meaning": "Just enough, if it is managed well." },
+        "Abundant": { "meaning": "More than enough for everyone." },
+        "Limitless": { "meaning": "It never runs out." }
+      }
+    },
+    "economics-resource-renewability": {
+      "question": "Do resources grow back once they're used?",
+      "options": {
+        "Non-Renewable": { "meaning": "Once used, gone for good, like coal or oil." },
+        "Slow-Renewing": { "meaning": "They come back, but it takes a very long time, like forests." },
+        "Renewable": { "meaning": "They keep coming back, like sunlight, wind or crops." },
+        "Self-Replenishing": { "meaning": "They refill themselves as fast as they are used." }
+      }
+    },
+    "economics-trade-openness": {
+      "question": "Does your world trade with others?",
+      "options": {
+        "Isolationalist": { "meaning": "Cut off. No trade with the outside world." },
+        "Protectionist": { "meaning": "Trades a little, but protects its own makers with taxes and limits." },
+        "Free Trade": { "meaning": "Goods move freely across borders." },
+        "Globalized": { "meaning": "Everything is made and sold across the whole world." }
+      }
+    },
+    "environment-air-purity": {
+      "question": "How clean is the air?",
+      "words": [
+        { "label": "toxic", "meaning": "Air that harms you to breathe." },
+        { "label": "smoggy", "meaning": "Thick, dirty air most days." },
+        { "label": "hazy", "meaning": "Some pollution, some clear days." },
+        { "label": "clean", "meaning": "Fresh air most of the time." },
+        { "label": "crystal clear", "meaning": "Air so clean you can see for miles." }
+      ]
+    },
+    "environment-atmosphere": {
+      "question": "What is the air itself like?",
+      "today": "Earth's air is breathable.",
+      "options": {
+        "Breathable": { "meaning": "Air people can breathe without help.", "today": true },
+        "Thin": { "meaning": "Little air, like high on a mountain. Hard to breathe." },
+        "Toxic": { "meaning": "Poisonous air. People need masks or shelters." },
+        "High Pressure": { "meaning": "Heavy, dense air that presses down on everything." }
+      }
+    },
+    "environment-biodiversity": {
+      "question": "How many kinds of living things are there?",
+      "options": {
+        "Low": { "meaning": "Only a few kinds of plants and animals." },
+        "Moderate": { "meaning": "A fair mix of living things." },
+        "High": { "meaning": "A huge variety of life." },
+        "Hyperdiverse": { "meaning": "More kinds of life than we have ever known." },
+        "Post Natural": { "meaning": "Life changed or made by people, unlike anything natural." }
+      }
+    },
+    "environment-deforestation": {
+      "question": "How much forest has been cut down?",
+      "words": [
+        { "label": "untouched", "meaning": "Forests are whole and protected." },
+        { "label": "thinned", "meaning": "Some trees cut, most forest still standing." },
+        { "label": "patchy", "meaning": "Forest and cleared land side by side." },
+        { "label": "mostly cleared", "meaning": "Only small patches of forest are left." },
+        { "label": "stripped bare", "meaning": "The forests are gone." }
+      ]
+    },
+    "environment-disaster-frequency": {
+      "question": "How often do disasters strike?",
+      "options": {
+        "Rare": { "meaning": "Once in a lifetime." },
+        "Occasional": { "meaning": "Every few years." },
+        "Frequent": { "meaning": "Several times a year." },
+        "Constant": { "meaning": "Always happening somewhere." },
+        "Timelooped": { "meaning": "The same disaster repeats, again and again." }
+      }
+    },
+    "environment-disaster-severity": {
+      "question": "How bad are the disasters?",
+      "words": [
+        { "label": "mild", "meaning": "A nuisance. Life carries on." },
+        { "label": "moderate", "meaning": "Some damage, quickly repaired." },
+        { "label": "serious", "meaning": "Homes lost, months to recover." },
+        { "label": "severe", "meaning": "Whole towns damaged, years to recover." },
+        { "label": "catastrophic", "meaning": "Disasters that change the map and the way people live." }
+      ]
+    },
+    "environment-disaster-types": {
+      "question": "What kinds of disasters happen?",
+      "options": {
+        "Earthquakes": { "meaning": "The ground shakes and cracks." },
+        "Tsunamis": { "meaning": "Giant waves from the sea flood the coast." },
+        "Hurricane": { "meaning": "Huge storms with violent winds and rain." },
+        "Floods": { "meaning": "Rivers and rain overflow onto the land." }
+      }
+    },
+    "environment-environmental-policy": {
+      "question": "How does your world treat nature?",
+      "words": [
+        { "label": "exploited", "meaning": "Nature is used up for profit." },
+        { "label": "careless", "meaning": "Some damage, little effort to fix it." },
+        { "label": "balanced", "meaning": "Nature is used, and also looked after." },
+        { "label": "protective", "meaning": "Strong rules keep nature safe." },
+        { "label": "restoring", "meaning": "People work to heal damaged land, rivers and air." }
+      ]
+    },
+    "environment-fauna": {
+      "question": "What are the animals like?",
+      "words": [
+        { "label": "tame", "meaning": "Animals live alongside people, gentle and kept." },
+        { "label": "mostly tame", "meaning": "Mostly farm animals and pets, a little wildlife." },
+        { "label": "mixed", "meaning": "Tame and wild animals both." },
+        { "label": "wild", "meaning": "Free-roaming animals everywhere." },
+        { "label": "predatory", "meaning": "Fierce animals that hunt, and people must be careful." }
+      ]
+    },
+    "environment-flora": {
+      "question": "How much plant life is there?",
+      "words": [
+        { "label": "bare", "meaning": "Hardly any plants at all." },
+        { "label": "patchy", "meaning": "Plants here and there." },
+        { "label": "green", "meaning": "Plenty of plants, like a healthy park." },
+        { "label": "lush", "meaning": "Thick, rich plant life everywhere." },
+        { "label": "overgrown", "meaning": "Plants have taken over, even buildings and roads." }
+      ]
+    },
+    "environment-light-quality": {
+      "question": "What is the light like?",
+      "words": [
+        { "label": "dim", "meaning": "Dark and murky, like a long dusk." },
+        { "label": "grey", "meaning": "Dull light, little sun." },
+        { "label": "soft", "meaning": "Gentle, even daylight." },
+        { "label": "bright", "meaning": "Strong, clear sunlight." },
+        { "label": "glaring", "meaning": "Harsh light that hurts the eyes." }
+      ]
+    },
+    "environment-seasonality": {
+      "question": "How do the seasons behave?",
+      "today": "Most of India has clear seasons: summer, monsoon and winter.",
+      "options": {
+        "Stable": { "meaning": "The same weather all year." },
+        "Seasonal": { "meaning": "Regular seasons that come and go each year.", "today": true },
+        "Extreme": { "meaning": "Seasons swing from scorching to freezing." },
+        "Chaotic": { "meaning": "No pattern. Any weather, any time." },
+        "No Seasons": { "meaning": "Time passes with no change in the weather at all." }
+      }
+    },
+    "environment-soil-fertility": {
+      "question": "How good is the land for growing food?",
+      "words": [
+        { "label": "barren", "meaning": "Nothing grows." },
+        { "label": "poor", "meaning": "Hard work for small harvests." },
+        { "label": "workable", "meaning": "Decent harvests with care." },
+        { "label": "rich", "meaning": "Crops grow well." },
+        { "label": "bursting", "meaning": "Anything planted grows fast and big." }
+      ]
+    },
+    "environment-symbiosis": {
+      "question": "Do living things depend on each other?",
+      "words": [
+        { "label": "every one for itself", "meaning": "Each living thing survives alone." },
+        { "label": "loosely linked", "meaning": "Some living things help each other." },
+        { "label": "connected", "meaning": "Plants, animals and people rely on each other." },
+        { "label": "closely woven", "meaning": "Most life depends on other life to survive." },
+        { "label": "one web", "meaning": "All life works together like one living system." }
+      ]
+    },
+    "environment-temperature-range": {
+      "question": "How steady is the climate?",
+      "words": [
+        { "label": "steady", "meaning": "About the same temperature all year." },
+        { "label": "mild swings", "meaning": "Small changes through the year." },
+        { "label": "changeable", "meaning": "Clear hot and cold spells." },
+        { "label": "harsh", "meaning": "Very hot and very cold times." },
+        { "label": "wild", "meaning": "Sudden, extreme swings that are hard to survive." }
+      ]
+    },
+    "environment-urbanisation": {
+      "question": "What are the places people live in like?",
+      "words": [
+        { "label": "villages in nature", "meaning": "Small settlements surrounded by wild land." },
+        { "label": "green towns", "meaning": "Towns mixed with fields and forest." },
+        { "label": "cities and green", "meaning": "Cities with parks, trees and open space." },
+        { "label": "dense cities", "meaning": "Big, crowded cities with little nature." },
+        { "label": "fully built", "meaning": "Everything is built. No natural land left." }
+      ]
+    },
+    "environment-water-clarity": {
+      "question": "How clean is the water?",
+      "words": [
+        { "label": "poisoned", "meaning": "Water that harms anything that drinks it." },
+        { "label": "murky", "meaning": "Dark, dirty water." },
+        { "label": "cloudy", "meaning": "Usable after cleaning." },
+        { "label": "clean", "meaning": "Safe to drink in most places." },
+        { "label": "crystal clear", "meaning": "You can see right to the bottom." }
+      ]
+    },
+    "politics-centralization": {
+      "question": "Who makes the big decisions?",
+      "today": "India is a democracy: people vote for their leaders.",
+      "options": {
+        "Autocracy": { "meaning": "One ruler decides everything." },
+        "Oligarchy": { "meaning": "A small, powerful group rules." },
+        "Democracy": { "meaning": "People choose their leaders by voting.", "today": true },
+        "Theocracy": { "meaning": "Religious leaders rule, guided by holy texts." },
+        "Anarchy": { "meaning": "No rulers. People organise themselves." }
+      }
+    },
+    "politics-civil-liberties": {
+      "question": "How free are people in daily life?",
+      "words": [
+        { "label": "tightly controlled", "meaning": "What people say, read and do is watched and limited." },
+        { "label": "restricted", "meaning": "Many limits on speech and movement." },
+        { "label": "some freedoms", "meaning": "People can speak and meet, but within limits." },
+        { "label": "mostly free", "meaning": "Most freedoms are protected." },
+        { "label": "free to speak and gather", "meaning": "People can say what they think and meet whoever they like." }
+      ]
+    },
+    "politics-authority": {
+      "question": "How much control do leaders have over people's lives?",
+      "words": [
+        { "label": "personal freedom", "meaning": "People choose for themselves; few rules." },
+        { "label": "light rules", "meaning": "Some rules, mostly trust." },
+        { "label": "balanced", "meaning": "Order and freedom in equal measure." },
+        { "label": "strict", "meaning": "Many rules, firmly enforced." },
+        { "label": "total control", "meaning": "Leaders decide how people live." }
+      ]
+    },
+    "technology-energy-sources": {
+      "question": "What powers your world?",
+      "today": "Most of India's electricity still comes from coal, with solar growing fast.",
+      "options": {
+        "Fossil Fuels": { "meaning": "Coal, oil and gas, burned for energy.", "today": true },
+        "Nuclear": { "meaning": "Energy from splitting atoms in a power plant." },
+        "Solar/Wind": { "meaning": "Energy caught from sunlight and moving air." },
+        "Geothermal": { "meaning": "Heat from deep inside the Earth." },
+        "Fusion": { "meaning": "Joining tiny atoms together, the way the sun makes its energy." },
+        "Antimatter": { "meaning": "A strange mirror-image of matter that releases huge energy. Only in labs today." },
+        "Zero-Point Energy": { "meaning": "An idea from physics about pulling energy from empty space. Nobody knows how yet." }
+      }
+    },
+    "technology-space-colonization": {
+      "question": "How far have people gone beyond Earth?",
+      "today": "A few astronauts live on space stations in orbit.",
+      "options": {
+        "None": { "meaning": "Everyone lives on Earth." },
+        "Orbital": { "meaning": "People live on stations circling the Earth.", "today": true },
+        "Lunar": { "meaning": "There are settlements on the Moon." },
+        "Martian": { "meaning": "People live on Mars." },
+        "Galactic": { "meaning": "People have spread to other stars." }
+      }
+    },
+    "technology-ai-integration": {
+      "question": "How much does AI do in your world?",
+      "today": "AI helps with tasks like writing, search and translation.",
+      "options": {
+        "None": { "meaning": "No artificial intelligence at all." },
+        "Narrow AI": { "meaning": "AI that does one job well, like sorting photos." },
+        "Assistive": { "meaning": "AI helpers that work alongside people.", "today": true },
+        "Autonomous": { "meaning": "AI that acts on its own, like self-driving cars." },
+        "General AI": { "meaning": "AI that can learn and do almost anything a person can." },
+        "Sentient": { "meaning": "AI that has feelings and awareness of itself." },
+        "Superintelligent": { "meaning": "AI far smarter than any human." },
+        "Godlike": { "meaning": "AI so powerful it shapes the whole world." }
+      }
+    },
+    "narrative-style-point-of-view": {
+      "question": "Who tells the story?",
+      "options": {
+        "First Person": { "meaning": "\"I walked to the river.\" The storyteller is in the story." },
+        "Second Person": { "meaning": "\"You walk to the river.\" The reader becomes the character." },
+        "Third Person": { "meaning": "\"She walked to the river.\" Someone outside the story tells it." }
+      }
+    },
+    "narrative-style-tone-mood": {
+      "question": "How should the story feel?",
+      "options": {
+        "Cheerful": { "meaning": "Light and happy." },
+        "Melancholic": { "meaning": "Sad and longing." },
+        "Reflective": { "meaning": "Thoughtful, looking inward." },
+        "Suspenseful": { "meaning": "Tense. You want to know what happens next." },
+        "Humorous": { "meaning": "Funny." },
+        "Mysterious": { "meaning": "Full of questions and secrets." },
+        "Bittersweet": { "meaning": "Happy and sad at once." },
+        "Calm": { "meaning": "Slow and peaceful." },
+        "Defiant": { "meaning": "Standing up against something." }
+      }
+    }
+  }
+}

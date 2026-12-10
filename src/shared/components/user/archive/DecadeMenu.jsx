@@ -8,7 +8,7 @@ import { ChevronDown } from 'lucide-react';
 import { START_YEAR, END_YEAR, decadeOf } from './timeline.js';
 
 const THEME_ORDER = ['planet', 'money', 'people', 'technology', 'power'];
-const THEME_COLOURS = {
+export const THEME_COLOURS = {
   dark: { planet: '#5FB36B', money: '#E8B04A', people: '#E07A52', technology: '#5A8DE8', power: '#B072D8' },
   light: { planet: '#2F9A45', money: '#C98A10', people: '#CF5A30', technology: '#2F6FD6', power: '#8F4FC0' }
 };

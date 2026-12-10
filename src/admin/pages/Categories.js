@@ -218,6 +218,24 @@ function Categories() {
               />
               <p className="text-xs text-muted-foreground">A detailed description helps users understand what this category is used for</p>
             </div>
+
+            <div className="space-y-2">
+              <label htmlFor="categorySummary" className="text-sm font-medium">One-line summary</label>
+              <Input
+                id="categorySummary"
+                placeholder="e.g. How people earn, spend and share what they have"
+                maxLength={200}
+                value={(editingCategory ? editingCategory.summary : newCategory.summary) || ''}
+                onChange={(e) => {
+                  if (editingCategory) {
+                    setEditingCategory({ ...editingCategory, summary: e.target.value });
+                  } else {
+                    setNewCategory({ ...newCategory, summary: e.target.value });
+                  }
+                }}
+              />
+              <p className="text-xs text-muted-foreground">Shown under the layer's name on Create Story. Plain words, no full stop.</p>
+            </div>
             
             <DialogFooter className="pt-4">
               <Button

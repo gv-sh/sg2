@@ -35,6 +35,11 @@ const Landing = ({ onClearSession }) => {
               className="pointer-events-none absolute inset-0"
               style={{ background: 'radial-gradient(ellipse at 50% 40%, hsl(var(--background) / 0.85) 0%, hsl(var(--background) / 0.5) 60%, hsl(var(--background) / 0.2) 100%)' }}
             />
+            {/* Light mode: the dots are darker on white, so a stronger wash keeps the words calm */}
+            <div
+              className="pointer-events-none absolute inset-0 dark:hidden"
+              style={{ background: 'linear-gradient(to bottom, hsl(var(--background) / 0.7) 0%, hsl(var(--background) / 0.55) 55%, hsl(var(--background) / 0.75) 100%)' }}
+            />
             <div className="relative z-10 flex flex-col gap-[18px] px-6 pt-16">
               <h1 className="m-0 text-[44px] font-bold leading-[1.05] tracking-tight text-primary">
                 What kind of <i>futures</i> do you envision?

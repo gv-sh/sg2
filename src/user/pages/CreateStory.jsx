@@ -22,7 +22,7 @@ import {
 /** How many building blocks a world holds */
 const MAX_BLOCKS = 6;
 /** Building blocks shown for a layer before "More in …" */
-const SHOWN = 3;
+const SHOWN = 7;
 /** Of the Narrative Style blocks, the ones offered under "How it's told" (matched by the end of the id) */
 const TELLING = ['tone-mood', 'point-of-view', 'ethos'];
 const SCRATCH_KEY = 'specgen-start-from-scratch';

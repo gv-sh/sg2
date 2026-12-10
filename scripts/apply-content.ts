@@ -11,6 +11,7 @@
  *     question, today,                                  // plain question; where the world is today
  *     options: { "<option label>": { meaning, today } } // radio and dropdown blocks
  *     words: [ { label, meaning } ], todayAt            // sliders: words spread evenly from min to max
+ *     ends: [ "min label", "max label" ]                 // the slider's end labels the words were written for
  *   } }
  *
  * Only what the file mentions changes. Option labels and ids are never renamed, so
@@ -112,6 +113,18 @@ async function main() {
         const min = cfg.min ?? 0;
         const max = cfg.max ?? 100;
         const words = block.words.map((w: any) => (typeof w === 'string' ? { label: w } : w));
+        // Direction check: stories already hold numbers on this slider, read from its
+        // min label to its max label. The words must run the same way. "ends" holds the
+        // end labels the words were written against; the slider must still have them
+        // (or the first and last words, if this file was applied before).
+        if (Array.isArray(block.ends)) {
+          const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+          const asWritten = same(cfg.minLabel, block.ends[0]) && same(cfg.maxLabel, block.ends[1]);
+          const applied = same(cfg.minLabel, words[0].label) && same(cfg.maxLabel, words[words.length - 1].label);
+          if (!asWritten && !applied) {
+            throw new Error(`direction check: the slider runs "${cfg.minLabel}" to "${cfg.maxLabel}", but the words were written for "${block.ends[0]}" to "${block.ends[1]}"; skipped`);
+          }
+        }
         cfg.min = min;
         cfg.max = max;
         cfg.labels = words;

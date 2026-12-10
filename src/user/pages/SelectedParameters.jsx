@@ -252,6 +252,9 @@ const SelectedParameterCard = ({ parameter, onUpdate, onRemove }) => {
   );
 };
 
+const THIS_YEAR = new Date().getFullYear();
+const MAX_YEAR = 2100;
+
 const SelectedParameters = ({
   parameters,
   onRemoveParameter,
@@ -260,8 +263,8 @@ const SelectedParameters = ({
   onShowTour,
 }) => {
   const [storyYear, setStoryYear] = useState(() => {
-    // Generate a random year between 2025 and 2100
-    return Math.floor(Math.random() * (2100 - 2025 + 1)) + 2025;
+    // A random year from this year up to 2100: new stories are always set in the future
+    return Math.floor(Math.random() * (MAX_YEAR - THIS_YEAR + 1)) + THIS_YEAR;
   });
 
 
@@ -336,16 +339,16 @@ const SelectedParameters = ({
           {/* Slider + min/max under it */}
           <div className="flex-1">
             <Slider
-              min={2025}
-              max={2100}
+              min={THIS_YEAR}
+              max={MAX_YEAR}
               step={1}
               value={storyYear}
               onValueChange={(value) => setStoryYear(value)}
               className="w-full accent-primary"
             />
             <div className="flex justify-between text-xs text-muted-foreground mt-1">
-              <span>2025</span>
-              <span>2100</span>
+              <span>{THIS_YEAR}</span>
+              <span>{MAX_YEAR}</span>
             </div>
           </div>
 

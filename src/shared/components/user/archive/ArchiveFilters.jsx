@@ -1,7 +1,8 @@
 // Theme chips (shared by the cone and the grid) and the year slider (grid).
 import React from 'react';
 
-export const ThemeChips = ({ themes, active, onChange, total, overlay = false, scroll = false }) => {
+export const ThemeChips = ({ themes, active, onChange, total, overlay = false, scroll = false, size = 'md' }) => {
+  const small = size === 'sm';
   const chip = (id, label, count) => {
     const on = active === id;
     return (
@@ -11,24 +12,28 @@ export const ThemeChips = ({ themes, active, onChange, total, overlay = false, s
         aria-pressed={on}
         onClick={() => onChange(id)}
         className={[
-          'inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[15px] transition-colors',
+          small
+            ? 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[13px] transition-colors'
+            : 'inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[15px] transition-colors',
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
           on
             ? 'border-primary bg-primary font-semibold text-primary-foreground'
-            : overlay
+            : small
+              ? 'border-foreground/20 bg-transparent text-foreground/80 hover:border-foreground/45'
+              : overlay
               ? 'border-border bg-background/70 text-foreground backdrop-blur-sm hover:border-foreground/40'
               : 'border-border bg-card text-foreground hover:border-foreground/40'
         ].join(' ')}
       >
         {label}
         {typeof count === 'number' && (
-          <span className={on ? 'text-primary-foreground/70 text-sm' : 'text-sm opacity-60'}>{count}</span>
+          <span className={`${small ? 'text-xs' : 'text-sm'} ${on ? 'text-primary-foreground/70' : 'opacity-60'}`}>{count}</span>
         )}
       </button>
     );
   };
   return (
-    <div className={scroll ? '-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0' : 'flex flex-wrap gap-2.5'} role="group" aria-label="Themes">
+    <div className={scroll ? '-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0' : `flex flex-wrap ${small ? 'justify-center gap-2' : 'gap-2.5'}`} role="group" aria-label="Themes">
       {chip('all', 'All', total)}
       {themes.map((t) => chip(t.id, t.label, t.count))}
     </div>

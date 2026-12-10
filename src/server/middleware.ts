@@ -136,7 +136,12 @@ export const parameterUpdateSchema = z.object({
 // Content generation schemas - category-grouped parameters
 export const generationRequestSchema = z.object({
   parameters: z.record(z.record(z.any())).default({}), // { "Category Name": { "param": value } }
-  year: z.number().int().min(config.get('validation.yearRange.min')).max(config.get('validation.yearRange.max')).nullable().optional()
+  // New stories are always set in the future: from this year up to the configured maximum
+  year: z.number().int()
+    .refine((y) => y >= new Date().getFullYear() && y <= config.get('validation.yearRange.max'), {
+      message: `Year must be between ${new Date().getFullYear()} and ${config.get('validation.yearRange.max')}`
+    })
+    .nullable().optional()
 });
 
 // Parameter validation function - validates against database parameters

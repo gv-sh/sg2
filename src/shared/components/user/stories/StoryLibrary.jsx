@@ -49,7 +49,7 @@ const ViewSwitch = ({ view, onChange, coneAvailable }) => {
 
 const Heading = ({ total, compact }) => (
   <div className="flex flex-col gap-1.5">
-    <h1 className={`m-0 font-extrabold leading-[1.05] tracking-tight text-foreground ${compact ? 'text-3xl md:text-5xl' : 'text-4xl md:text-[56px]'}`}>
+    <h1 className={`m-0 font-extrabold leading-[1.05] tracking-tight text-foreground ${compact ? 'text-3xl md:text-[40px]' : 'text-4xl md:text-[56px]'}`}>
       An Archive of Futures
     </h1>
     <p className="m-0 text-base text-muted-foreground md:text-lg">
@@ -178,27 +178,17 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
             onFail={() => setConeFailed(true)}
             dark={dark}
             className="absolute inset-0"
-          />
+          >
+            <ThemeChips themes={themes} active={theme} onChange={(t) => update({ theme: t })} total={total} size="sm" />
+          </ArchiveCone>
         ) : (
           <div className="absolute inset-0 flex items-center justify-center px-6">
             <div className="w-full max-w-md">{status}</div>
           </div>
         )}
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-start gap-4 p-5 md:flex-row md:justify-between md:p-10 md:px-16">
-          <div className="pointer-events-auto flex flex-col gap-3">
-            <Heading total={total} compact />
-            <span className="hidden text-sm text-muted-foreground md:block">Scroll to travel through time · Drag to turn · Tap a story</span>
-          </div>
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-start gap-4 p-5 md:flex-row md:justify-between md:p-9 md:px-16">
+          <div className="pointer-events-auto"><Heading total={total} compact /></div>
           <div className="pointer-events-auto"><ViewSwitch view={view} onChange={(v) => update({ view: v })} coneAvailable={canCone} /></div>
-        </div>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-3 p-5 md:p-8 md:px-16">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-            <span className="text-[13px] uppercase tracking-[0.14em] text-muted-foreground">Light up a theme</span>
-            <span className="hidden text-[13px] text-muted-foreground md:inline">Each dot is a story. The further along, the further ahead.</span>
-          </div>
-          <div className="pointer-events-auto">
-            <ThemeChips themes={themes} active={theme} onChange={(t) => update({ theme: t })} total={total} overlay scroll />
-          </div>
         </div>
         <p className="sr-only">
           The cone is a visual map of the archive. Switch to Grid for a list of every story you can browse with the keyboard.

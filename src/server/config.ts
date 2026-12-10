@@ -199,6 +199,7 @@ Avoid using complex academic words or foreign concepts. Write like you're tellin
     maxSettingsKeys: 100,
     maxPageSize: 100,
     defaultPageSize: 20,
+    // min is the earliest year in the archive; new stories must be set from the current year on (see middleware)
     yearRange: { min: 2025, max: 2100 }
   }
 };

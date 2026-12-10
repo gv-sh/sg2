@@ -120,29 +120,38 @@ const HoldToTravel = ({ children, startNow = false, onCount }) => {
     setPhase('holding');
   }, [stories.length]);
 
-  const onPointerDown = (e) => {
-    if (phase === 'landed') return;
+  // The finger is tracked from the moment it goes down, with every kind of "let go"
+  // event, because on an iPhone the lift can be lost once the spinning screen covers
+  // the page the touch started on.
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const settleRef = useRef(settle);
+  settleRef.current = settle;
+  const fingerDown = useRef(false);
+
+  const beginPress = (e) => {
     if (e.target.closest('a, button, [data-no-hold]')) return;
+    if (phaseRef.current === 'holding' || phaseRef.current === 'settling') return;
+    fingerDown.current = true;
     clearTimeout(hold.current.timer);
-    hold.current.timer = setTimeout(startHold, HOLD_START_MS);
+    hold.current.timer = setTimeout(() => { if (fingerDown.current) startHold(); }, HOLD_START_MS);
   };
 
-  const endHold = useCallback(() => {
-    clearTimeout(hold.current.timer);
-    if (phase === 'holding') settle();
-  }, [phase, settle]);
-
-  // Let go anywhere, even outside the area
   useEffect(() => {
-    if (phase !== 'holding') return undefined;
-    const up = () => endHold();
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
-    return () => {
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
+    const release = () => {
+      if (!fingerDown.current) return;
+      fingerDown.current = false;
+      clearTimeout(hold.current.timer);
+      if (phaseRef.current === 'holding') settleRef.current();
     };
-  }, [phase, endHold]);
+    const opts = { capture: true, passive: true };
+    ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup'].forEach((t) => window.addEventListener(t, release, opts));
+    window.addEventListener('blur', release);
+    return () => {
+      ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup'].forEach((t) => window.removeEventListener(t, release, opts));
+      window.removeEventListener('blur', release);
+    };
+  }, []);
 
   // Arrived from "Land in a future" on another page
   const started = useRef(false);
@@ -164,8 +173,7 @@ const HoldToTravel = ({ children, startNow = false, onCount }) => {
     <div
       className="relative h-full select-none"
       style={{ WebkitTouchCallout: 'none', touchAction: 'manipulation' }}
-      onPointerDown={onPointerDown}
-      onPointerUp={() => clearTimeout(hold.current.timer)}
+      onPointerDown={(e) => { if (phase !== 'landed') beginPress(e); }}
       onContextMenu={(e) => e.preventDefault()}
     >
       {children({ holding: phase === 'holding' })}
@@ -176,11 +184,8 @@ const HoldToTravel = ({ children, startNow = false, onCount }) => {
           style={{ WebkitTouchCallout: 'none' }}
           onPointerDown={(e) => {
             // From the landed view, holding again travels again
-            if (phase !== 'landed' || e.target.closest('a, button')) return;
-            clearTimeout(hold.current.timer);
-            hold.current.timer = setTimeout(startHold, HOLD_START_MS);
+            if (phase === 'landed') beginPress(e);
           }}
-          onPointerUp={() => clearTimeout(hold.current.timer)}
           onContextMenu={(e) => e.preventDefault()}
           role="dialog"
           aria-modal="true"

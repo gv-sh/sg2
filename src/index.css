@@ -285,3 +285,13 @@ canvas {
   background-color: hsl(var(--accent));
   color: hsl(var(--accent-foreground));
 }
+/* Phone home: the phone in the shake hint rocks gently */
+@keyframes foh-wiggle {
+  0%, 60%, 100% { transform: rotate(-14deg); }
+  70% { transform: rotate(-4deg); }
+  80% { transform: rotate(-22deg); }
+  90% { transform: rotate(-8deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[foh-wiggle_2\.4s_ease-in-out_infinite\] { animation: none; }
+}

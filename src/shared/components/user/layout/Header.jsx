@@ -1,6 +1,6 @@
 // src/components/layout/Header.jsx
-import React from 'react';
-import { Sliders, Home, Info, Library, HelpCircle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Sliders, Home, Info, Library, HelpCircle, Menu, X } from 'lucide-react';
 import { Tooltip } from '../../ui';
 import { Link, useLocation } from 'react-router-dom';
 import { cn } from '../../../lib/utils';
@@ -15,7 +15,46 @@ const Header = ({ onShowTour }) => {
     { name: 'About', path: '/about', icon: <Info className="h-4 w-4" /> },
   ];
 
+  // Phone: a menu button that opens the pages full screen (no Create Story or tour on a phone)
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => { setMenuOpen(false); }, [location.pathname]);
+  const phoneItems = [
+    { name: 'Home', path: '/' },
+    { name: 'Archive', path: '/library' },
+    { name: 'About', path: '/about' }
+  ];
+
   return (
+    <>
+    <div className="md:hidden fixed top-0 left-0 right-0 z-50 flex h-14 items-center justify-between border-b border-border/60 bg-background/90 px-4 backdrop-blur">
+      <Link to="/" className="text-[17px] font-semibold text-primary">Futures of Hope</Link>
+      <button
+        type="button"
+        onClick={() => setMenuOpen((o) => !o)}
+        className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-foreground"
+        aria-label={menuOpen ? 'Close the menu' : 'Open the menu'}
+        aria-expanded={menuOpen}
+      >
+        {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+      </button>
+    </div>
+    {menuOpen && (
+      <nav className="md:hidden fixed inset-x-0 top-14 bottom-0 z-50 bg-background px-6 pt-6" aria-label="Pages">
+        {phoneItems.map((item) => (
+          <Link
+            key={item.path}
+            to={item.path}
+            onClick={() => setMenuOpen(false)}
+            className={cn(
+              'block border-b border-border py-4 text-[22px] font-semibold',
+              location.pathname === item.path ? 'text-primary' : 'text-foreground'
+            )}
+          >
+            {item.name}
+          </Link>
+        ))}
+      </nav>
+    )}
     <header className="hidden md:block fixed top-0 left-0 right-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="flex h-14 items-center justify-between px-6 w-full">
         {/* Logo with Tooltip */}
@@ -71,6 +110,7 @@ const Header = ({ onShowTour }) => {
         </nav>
       </div>
     </header>
+    </>
   );
 };
 

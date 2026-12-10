@@ -724,9 +724,12 @@ const StoryViewer = ({
             <Download className="h-4 w-4 mr-2" />
             Download
           </Button>
-          <Button onClick={onCreateNew} className="col-span-2 h-14 px-6 text-base">
+          <Button onClick={onCreateNew} className="hidden md:inline-flex h-14 px-6 text-base">
             <PlusCircle className="h-4 w-4 mr-2" />
             Imagine another future
+          </Button>
+          <Button onClick={() => navigate('/', { state: { land: true } })} className="md:hidden col-span-2 h-14 px-6 text-base">
+            Land in another future
           </Button>
         </div>
       </section>

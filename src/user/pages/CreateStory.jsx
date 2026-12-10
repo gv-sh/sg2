@@ -4,7 +4,9 @@
 // short list of picks, one open at a time. It opens with a world already rolled.
 // How the story is told sits in the bottom bar, above Generate.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { Monitor } from 'lucide-react';
+import { useIsPhone } from '../../shared/lib/useIsPhone.js';
 import { fetchCategories, fetchAllParameters, fetchArchiveIndex } from '../services/api';
 import { Alert, AlertDescription } from '../../shared/components/ui/alert.tsx';
 import DensityTimeline from '../../shared/components/user/archive/DensityTimeline.jsx';
@@ -170,7 +172,7 @@ const EmptyWorld = ({ year, firstLayer, onSurprise }) => (
   </div>
 );
 
-const CreateStory = ({ selectedParameters, setSelectedParameters, onNavigateToGenerate, onShowTour }) => {
+const CreateStoryPage = ({ selectedParameters, setSelectedParameters, onNavigateToGenerate, onShowTour }) => {
   const dark = useDarkMode();
   const colours = dark ? THEME_COLOURS.dark : THEME_COLOURS.light;
   const [layers, setLayers] = useState([]);
@@ -436,6 +438,37 @@ const CreateStory = ({ selectedParameters, setSelectedParameters, onNavigateToGe
       </div>
     </div>
   );
+};
+
+/** On a phone: making a future needs a bigger screen */
+const NeedsBiggerScreen = () => {
+  const navigate = useNavigate();
+  return (
+    <div className="flex h-full flex-col px-6 pt-16 pb-10">
+      <Monitor className="h-14 w-14 text-primary" strokeWidth={1.75} aria-hidden="true" />
+      <h1 className="m-0 mt-6 text-[34px] font-bold leading-[1.1] tracking-tight">Making a future needs a bigger screen</h1>
+      <div className="mt-4 text-[17px] leading-relaxed text-foreground/80">
+        There are a lot of choices to make. Open <b className="text-foreground">futuresofhope.org</b> on a computer, or find the kiosk.
+      </div>
+      <div className="mt-auto flex flex-col gap-3">
+        <button
+          type="button"
+          onClick={() => navigate('/', { state: { land: true } })}
+          className="h-[54px] rounded-[10px] bg-primary text-[17px] font-semibold text-primary-foreground"
+        >
+          Land in a future instead
+        </button>
+        <Link to="/library" className="flex h-[54px] items-center justify-center rounded-[10px] border border-border text-[17px] font-semibold">
+          Explore the archive
+        </Link>
+      </div>
+    </div>
+  );
+};
+
+const CreateStory = (props) => {
+  const phone = useIsPhone();
+  return phone ? <NeedsBiggerScreen /> : <CreateStoryPage {...props} />;
 };
 
 export default CreateStory;

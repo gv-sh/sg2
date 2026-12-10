@@ -26,6 +26,7 @@ export interface ArchiveStory {
 }
 
 export interface ArchiveIndex {
+  facts: string[];
   total: number;
   themes: ArchiveTheme[];
   stories: ArchiveStory[];
@@ -143,12 +144,67 @@ async function build(key: string): Promise<ArchiveIndex> {
   });
 
   const value: ArchiveIndex = {
+    facts: await buildFacts(rows),
     total: stories.length,
     themes: THEMES.map((t) => ({ id: t.id, label: t.label, count: counts[t.id] || 0 })),
     stories
   };
   cache = { key, at: Date.now(), value };
   return value;
+}
+
+/**
+ * A few true sentences about what people have imagined, counted from the stories.
+ * Each slider fact counts only the futures that set it, and uses its own end words.
+ */
+const FACT_SLIDERS: { id: string; subject: string }[] = [
+  { id: 'environment-air-purity', subject: 'the air is' },
+  { id: 'environment-deforestation', subject: 'the forests are' },
+  { id: 'environment-water-clarity', subject: 'the water is' },
+  { id: 'society-education-access', subject: 'education is' }
+];
+
+async function buildFacts(rows: any[]): Promise<string[]> {
+  const facts: string[] = [];
+  // The most imagined decade
+  const decades: Record<number, number> = {};
+  rows.forEach((r: any) => {
+    let meta: any = null;
+    try { meta = r.metadata ? JSON.parse(r.metadata) : null; } catch { meta = null; }
+    const y = Number(meta?.year);
+    if (Number.isFinite(y) && y > 0) decades[Math.floor(y / 10) * 10] = (decades[Math.floor(y / 10) * 10] || 0) + 1;
+  });
+  const top = Object.entries(decades).sort((a, b) => b[1] - a[1])[0];
+  if (top) facts.push(`The ${top[0]}s are the most imagined decade, with ${top[1]} futures.`);
+
+  // Slider choices: how many futures sit at each end
+  const defs = await dataService.query(`SELECT id, parameter_config FROM parameters WHERE id IN (${FACT_SLIDERS.map(() => '?').join(',')})`, FACT_SLIDERS.map((f) => f.id));
+  const cfgOf: Record<string, any> = {};
+  defs.forEach((d: any) => { try { cfgOf[d.id] = JSON.parse(d.parameter_config || '{}'); } catch { cfgOf[d.id] = {}; } });
+  for (const f of FACT_SLIDERS) {
+    const cfg = cfgOf[f.id];
+    if (!cfg) continue;
+    const min = Number(cfg.min ?? -100);
+    const max = Number(cfg.max ?? 100);
+    const third = (max - min) / 3;
+    const word = (l: any) => String(typeof l === 'string' ? l : l?.label || '').toLowerCase();
+    const lowWord = Array.isArray(cfg.labels) && cfg.labels.length ? word(cfg.labels[0]) : String(cfg.minLabel || '').toLowerCase();
+    const highWord = Array.isArray(cfg.labels) && cfg.labels.length ? word(cfg.labels[cfg.labels.length - 1]) : String(cfg.maxLabel || '').toLowerCase();
+    if (!lowWord || !highWord) continue;
+    let low = 0; let high = 0; let set = 0;
+    rows.forEach((r: any) => {
+      flattenChoices(r.prompt_data).forEach(([pid, v]) => {
+        if (canonicalParamId(pid) !== f.id || typeof v !== 'number') return;
+        set += 1;
+        if (v < min + third) low += 1;
+        else if (v > max - third) high += 1;
+      });
+    });
+    if (set < 10) continue; // too few to say anything
+    const [moreWord, moreN, lessWord, lessN] = low >= high ? [lowWord, low, highWord, high] : [highWord, high, lowWord, low];
+    facts.push(`In ${moreN} of the ${set} futures that chose, ${f.subject} ${moreWord}; in ${lessN}, ${f.subject.split(' ').slice(-1)[0] === 'is' ? 'it is' : 'they are'} ${lessWord}.`);
+  }
+  return facts;
 }
 
 export async function getArchiveIndex(): Promise<ArchiveIndex> {

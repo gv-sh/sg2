@@ -1,133 +1,176 @@
 // src/pages/About.jsx
-import React from 'react';
-import { Clover } from 'lucide-react';
-import { MessageCircleQuestion } from 'lucide-react';
-import PageHeader from '../../shared/components/user/layout/PageHeader.jsx';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { fetchArchiveIndex } from '../services/api.js';
+import QUESTIONS from './about/questions.json';
 
+const STEPS = [
+  {
+    title: 'Choose',
+    text: 'Pick a year and set values across politics, technology, society, law, the economy and the environment: the building blocks of a future world.'
+  },
+  {
+    title: 'Co-create',
+    text: 'You define the vision; the AI responds, weaving your choices into a speculative story and the scene it lives in.'
+  },
+  {
+    title: 'Imagine',
+    text: 'Each combination opens a path to a future that could be more just, resilient and regenerative.'
+  }
+];
+
+const CREDITS = [
+  {
+    role: 'Commissioned by',
+    name: 'QLO',
+    text: 'A visionary space dedicated to crafting a sustainable future. Drawing on nature and play, it brings together youth, educators, leaders, policymakers, industry, funders and communities to reimagine, experiment with and co-create regenerative models for tomorrow.',
+    url: 'https://questlearningobservatory.org',
+    link: 'questlearningobservatory.org',
+    logo: { light: '/QLO_logo_color.png', dark: '/QLO_logo_white.png', alt: 'Quest Learning Observatory', className: 'h-12' }
+  },
+  {
+    role: 'Conceptualised by',
+    name: 'Debanshu Bhaumik',
+    text: 'An artist whose practice critically explores how technology shapes public life, perception and imagination. His installations invite audiences to pause and reflect on their relationship with technological systems. He leads a Bangalore-based studio creating large-scale interactive, kinetic, light and AI-driven installations.',
+    url: 'https://www.debanshubhaumik.com',
+    link: 'debanshubhaumik.com',
+    logo: { light: '/credits/debanshu-bhaumik.png', invertInDark: true, alt: 'Debanshu Bhaumik', className: 'h-12' }
+  },
+  {
+    role: 'Developed with',
+    name: 'Mathscapes',
+    text: 'A research, software and technical communication group working on applied machine learning, research tooling and technical figures for research and engineering teams. They built the software behind Futures of Hope.',
+    url: 'https://mathscapes.xyz',
+    link: 'mathscapes.xyz',
+    logo: { light: '/credits/mathscapes.png', invertInDark: true, alt: 'Mathscapes', className: 'h-6' }
+  }
+];
+
+const Label = ({ children }) => (
+  <div className="mb-4 text-[11px] uppercase tracking-[0.18em] text-muted-foreground md:mb-0 md:pt-1">{children}</div>
+);
+
+const Section = ({ label, children }) => (
+  <section className="md:grid md:grid-cols-[220px_1fr] md:gap-10">
+    <Label>{label}</Label>
+    <div>{children}</div>
+  </section>
+);
+
+const shuffle = (list) => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
 
 const About = () => {
+  const [archive, setArchive] = useState(null);
+  const questions = useMemo(() => shuffle(QUESTIONS).slice(0, 3), []);
+
+  useEffect(() => {
+    let live = true;
+    fetchArchiveIndex().then((data) => { if (live) setArchive(data); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+
+  // Three of the archive's facts, different each visit
+  const facts = useMemo(() => (archive?.facts ? shuffle(archive.facts).slice(0, 3) : []), [archive]);
+
   return (
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto flex max-w-[880px] flex-col gap-14 px-6 pb-20 pt-10 md:gap-16 md:px-0 md:pt-14">
+        <header>
+          <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">About</div>
+          <h1 className="m-0 mt-3 text-[28px] font-bold leading-[1.2] tracking-tight text-primary md:text-[40px] md:leading-[1.18]">
+            Futures of Hope speaks of the many possibilities that lie ahead, guided by hope: countless paths the future might take, each carrying the promise of something beautiful yet to come.
+          </h1>
+        </header>
 
-    <>
-    <PageHeader title="About" line="Futures of Hope" inset />
-    <div className="relative max-w-3xl mx-auto pb-12 pt-4 px-4">
-      <div className="relative prose prose-sm prose-zinc dark:prose-invert columns-1 gap-10 pb-6">
-        <p className="relative text-muted-foreground text-xl mt-10 mb-4 ">
-          <strong className="text-accent text-2xl">Futures of Hope</strong> speaks of the many possibilities that lie ahead,
-          <em> guided by hope</em>—imagining <em>countless paths</em> the future might take,
-          each carrying the promise of something <strong>beautiful</strong> yet to come.
-        </p>
+        <section>
+          <Label>How it works</Label>
+          <div className="mt-0 grid gap-6 md:mt-5 md:grid-cols-3 md:gap-9">
+            {STEPS.map((step, i) => (
+              <div key={step.title} className="flex gap-4 md:flex-col md:gap-2.5">
+                <span className="w-9 shrink-0 text-[28px] font-extrabold leading-none text-primary md:w-auto md:text-[44px]">0{i + 1}</span>
+                <div>
+                  <div className="text-lg font-bold md:text-xl">{step.title}</div>
+                  <div className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{step.text}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 text-sm text-muted-foreground md:hidden">Making a future needs a bigger screen: a computer or the kiosk.</div>
+        </section>
 
+        <Section label="Why we built it">
+          <div className="flex flex-col gap-4 text-[17px] leading-[1.65] text-foreground/80 md:text-lg">
+            <div>
+              Futures of Hope is a speculative fiction generator for exploring preferable futures. Speculative fiction lets us imagine what might unfold if we changed the way we think, live and shape our world.
+            </div>
+            <div>
+              In a time of rapid change across politics, technology, climate and society, it invites us to pause and ask: where are we headed, and is that the future we truly want?
+            </div>
+            <div>
+              It also supports <b className="text-foreground">regeneration culture</b>: not just fixing problems, but growing healthier, fairer and more caring systems for people and the planet. Imagining better worlds is the first step toward creating them.
+            </div>
+          </div>
+        </Section>
+
+        <Section label="Questions from the archive">
+          <div className="flex flex-col gap-5">
+            {questions.map((q) => (
+              <div key={q.id} className="border-l-[3px] border-primary pl-4">
+                <div className="text-[19px] font-semibold leading-snug md:text-[22px]">{q.q}</div>
+                <Link to={`/story?id=${q.id}`} className="mt-1.5 inline-flex items-center gap-1 text-sm text-primary">
+                  <b>{q.year}</b>
+                  <span className="mx-1">·</span>
+                  <span className="underline underline-offset-[3px]">{q.title}</span>
+                  <ArrowRight className="ml-0.5 h-3.5 w-3.5" />
+                </Link>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <Section label="The archive">
+          <div className="text-[17px] leading-[1.65] text-foreground/80 md:text-lg">
+            {archive?.total > 0 && <b className="text-[26px] text-primary md:text-[28px]">{archive.total} </b>}
+            futures so far, made by students, visitors and anyone passing by. Every one is kept, with the choices that shaped it.
+            {facts.length > 0 && <> {facts.join(' ')}</>}
+          </div>
+          <Link to="/library" className="mt-3 inline-flex items-center gap-1 font-semibold text-primary underline underline-offset-[5px]">
+            Explore the archive <ArrowRight className="h-4 w-4" />
+          </Link>
+        </Section>
+
+        <section className="grid gap-9 border-t pt-8 md:grid-cols-3 md:gap-10">
+          {CREDITS.map((c) => (
+            <div key={c.name} className="flex flex-col gap-2">
+              <span className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{c.role}</span>
+              <div className="flex h-14 items-center">
+                {c.logo.dark ? (
+                  <>
+                    <img src={c.logo.light} alt={c.logo.alt} className={`${c.logo.className} w-auto object-contain dark:hidden`} />
+                    <img src={c.logo.dark} alt={c.logo.alt} className={`${c.logo.className} hidden w-auto object-contain dark:block`} />
+                  </>
+                ) : (
+                  <img src={c.logo.light} alt={c.logo.alt} className={`${c.logo.className} w-auto object-contain ${c.logo.invertInDark ? 'dark:invert' : ''}`} />
+                )}
+              </div>
+              <span className="text-xl font-bold">{c.name}</span>
+              <span className="text-sm leading-relaxed text-muted-foreground">{c.text}</span>
+              <a href={c.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-primary underline underline-offset-4">
+                {c.link} <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          ))}
+        </section>
       </div>
-
-      <h1 className="relative text-2xl font-semibold mt-6 mb-6 flex items-center gap-3 text-primary">
-        <Clover className="h-6 w-6 text-primary" />
-        What is Futures of Hope?
-      </h1>
-      <div className="relative prose prose-sm prose-zinc dark:prose-invert columns-2 gap-10 pb-6">
-        <p className="relative text-muted-foreground mb-4">
-          <em>Futures of Hope</em> is a speculative fiction generator that helps to explore
-          infinte preferrable futures through AI-generated stories.
-          Speculative fiction gives us a way to imagine what might unfold if
-          we changed the way we think, live, and shape our world differently.
-        </p>
-
-        <p className="relative text-muted-foreground mb-4">
-          <em> Futures of Hope</em> invites you to engage playfully with critical questions such as:
-        </p>
-
-        <ul className="list-disc text-muted-foreground mb-4">
-          <li>Who holds the power to define progress, and whose voices are left out?</li>
-          <br></br>
-          <li>What would truly inclusive and equitable communities look like—and how might we get there?</li>
-          <br></br>
-          <li>What are the long-term consequences of continuing along our current technological, political, and social paths?</li>
-        </ul>
-
-        <p className="break-before-column relative text-muted-foreground !mt-0 mb-4">
-          You begin by selecting values across domains such as politics, technology,
-          social structures, legal systems, economies, and environmental change—parameters
-          that are essential to imagining a future world.
-          These inputs form the foundation of the story. The AI then takes these building blocks
-          and weaves them into a rich, speculative narrative.
-          <br></br>
-          <br></br>
-          This is not a one-sided process. It’s a form of co-creation:
-          you define the vision, and the AI responds, integrating your choices into a seamless,
-          unfolding future.
-          <br></br>
-          <br></br>
-          Each unique combination opens a path to a future that could be more
-          just, resilient, and regenerative—reminding us that imagining better
-          worlds is the first step toward creating them.
-        </p>
-      </div>
-
-      <h1 className="relative text-2xl font-semibold mt-6 mb-6 flex items-center gap-3 text-primary">
-        <MessageCircleQuestion className="h-6 w-6 text-primary" />
-        Why we built Futures of Hope?
-      </h1>
-      <div className="relative prose prose-sm prose-zinc dark:prose-invert columns-2 gap-10 mb-20 border-b pb-10">
-        <p className="relative text-muted-foreground mb-4">
-          <em>Futures of Hope</em> was created to help people imagine different futures
-          and reflect more deeply on the world around them. In a time of rapid change—across
-          politics, technology, climate, and society—it invites us to pause and ask:
-          where are we headed, and is that the future we truly want? Through AI-generated stories,
-          <em> Futures of Hope</em> encourages critical thinking, sparks new ideas, and opens up space
-          to question the paths we’re on.
-        </p>
-
-        <p className="break-before-column relative text-muted-foreground !mt-0 mb-4">
-          It also supports <strong>regeneration culture</strong>—a way of thinking where
-          we don’t just try to fix problems, but try to grow healthier, fairer, and more caring
-          systems for people and the planet. By imagining better futures through these stories,
-          we start to dream of ways to live that are kinder, more just, and full of hope.
-        </p>
-
-
-      </div>
-
-      {/* <h1 className="relative text-2xl font-semibold mt-6 mb-6 flex items-center gap-3 text-primary">
-        <BadgeInfo className="h-6 w-6 text-primary" />
-        About QLO
-      </h1> */}
-      <div className="relative prose prose-sm prose-zinc dark:prose-invert columns-1 gap-10 mb-10">
-
-        <img
-          src="/QLO_logo_color.png"
-          alt="Quest Learning Observatory Logo"
-          className="w-1/4 object-contain max-h-64 mb-4 dark:hidden"
-        />
-
-        {/* Dark mode logo */}
-        <img
-          src="/QLO_logo_white.png"
-          alt="Quest Learning Observatory Logo"
-          className="w-1/4 object-contain max-h-64 mb-4 hidden dark:block"
-        />
-        <p className="relative text-muted-foreground text-body mb-4">
-          The {' '}
-          <a
-            href="https://questlearningobservatory.org"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary hover:underline inline-block relative z-10"
-          >
-            <em> Quest Learning Observatory (QLO)</em>
-          </a>{' '}
-          is a visionary space dedicated to crafting a sustainable future.
-          QLO draws inspiration from nature and play, serving as a dynamic catalyst for
-          collaboration. Here, individuals, youth, educators, leaders, policymakers,
-          industry experts, funders, civil society organizations, and community members
-          can unite to reimagine, experiment, and co-create regenerative models
-          for tomorrow.
-        </p>
-
-      </div>
-
-
     </div>
-    </>
   );
 };
 

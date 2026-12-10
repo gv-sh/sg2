@@ -26,7 +26,7 @@ const Header = ({ onShowTour }) => {
 
   return (
     <>
-    <div className="md:hidden fixed top-0 left-0 right-0 z-50 flex h-14 items-center justify-between border-b border-border/60 bg-background/90 px-4 backdrop-blur">
+    <div className="md:hidden fixed top-0 left-0 right-0 z-50 flex h-14 items-center justify-between bg-background/90 px-4 backdrop-blur">
       <Link to="/" className="text-[17px] font-semibold text-primary">Futures of Hope</Link>
       <button
         type="button"

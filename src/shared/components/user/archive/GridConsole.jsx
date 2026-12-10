@@ -1,7 +1,7 @@
-// The grid's console: the title row, then the same theme pills and timeline as the
-// cone, fixed at the top under the menu. Scrolling down tucks the title and pills
-// away and leaves the timeline strip, so the cards get the room; scrolling up,
-// hovering or tapping it brings them back.
+// The grid's console, fixed at the top under the menu: the title row, then one row
+// with the theme pills and a short decade timeline filling the space after them
+// (the needle at now means every year). Scrolling down tucks the title away (and
+// on phones the pills too); scrolling up, hovering or tapping brings it back.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import DensityTimeline from './DensityTimeline.jsx';
 import { START_YEAR, END_YEAR, clamp, yearToT, tToYear, decadeOf } from './timeline.js';
@@ -83,21 +83,26 @@ const GridConsole = ({ stories, decade, onDecade, theme, header, children }) => 
           onPointerEnter={() => setSmall(false)}
           onPointerDown={() => setSmall(false)}
           onFocusCapture={() => setSmall(false)}
-          className="pointer-events-auto bg-gradient-to-b from-background from-60% via-background/85 via-85% to-transparent pb-6"
+          className="pointer-events-auto bg-gradient-to-b from-background from-65% via-background/85 via-85% to-transparent pb-5"
         >
           {header && <div className={tuck} aria-hidden={small}>{header}</div>}
-          <div className="px-5 pt-1 md:px-16">
-            <div className={`flex justify-center ${tuck}`} aria-hidden={small}>{children}</div>
-            <DensityTimeline
-              stories={stories}
-              position={pos}
-              litDecade={decade === 'all' ? null : decade}
-              needleLabel={label}
-              valueText={label}
-              onScrub={scrub}
-              onStep={step}
-              compact={small}
-            />
+          <div className="flex flex-col gap-1 px-5 pt-1 md:flex-row md:flex-wrap md:items-center md:gap-x-8 md:px-8">
+            <div className={`max-w-full shrink-0 ${small ? 'max-h-0 overflow-hidden opacity-0 md:max-h-none md:overflow-visible md:opacity-100' : ''} transition-opacity duration-300`}>
+              {children}
+            </div>
+            <div className="flex min-w-[300px] flex-1 items-center gap-4">
+              <span className="w-[84px] shrink-0 text-sm font-bold text-primary" aria-hidden="true">{label}</span>
+              <DensityTimeline
+                stories={stories}
+                position={pos}
+                litDecade={decade === 'all' ? null : decade}
+                valueText={label}
+                onScrub={scrub}
+                onStep={step}
+                dense
+                className="flex-1"
+              />
+            </div>
           </div>
         </div>
       </div>

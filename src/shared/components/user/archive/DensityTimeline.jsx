@@ -12,6 +12,7 @@ const DensityTimeline = ({
   onScrub,               // (fraction 0..1, { done }) => void
   onStep,                // (+1 | -1 | 'home' | 'end') => void
   compact = false,
+  dense = false,         // a short strip that fits beside the theme pills
   valueText,
   className = ''
 }) => {
@@ -37,9 +38,9 @@ const DensityTimeline = ({
     if (map[e.key] !== undefined && onStep) { e.preventDefault(); onStep(map[e.key]); }
   };
 
-  const barMax = compact ? 22 : 36;
-  const needleH = compact ? 40 : 58;
-  const height = compact ? 62 : 84;
+  const barMax = dense ? 14 : compact ? 22 : 36;
+  const needleH = dense ? 28 : compact ? 40 : 58;
+  const height = dense ? 46 : compact ? 62 : 84;
   const pos = `${clamp(position, 0, 1) * 100}%`;
 
   return (
@@ -69,7 +70,7 @@ const DensityTimeline = ({
       {TICKS.map((t, i) => (
         <span
           key={t}
-          className="absolute bottom-0 whitespace-nowrap text-[12px] text-muted-foreground"
+          className={`absolute bottom-0 whitespace-nowrap text-muted-foreground ${dense ? 'text-[11px]' : 'text-[12px]'}`}
           style={{ left: `${yearToT(t) * 100}%`, transform: `translateX(${i === 0 ? '0' : i === TICKS.length - 1 ? '-100%' : '-50%'})` }}
         >
           {t === START_YEAR ? 'Now' : t}

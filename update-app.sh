@@ -248,6 +248,13 @@ run_on_ec2 "
     else
         echo 'No database found to backup (this is normal for first deployment)'
     fi
+
+    # Mirror story pictures (only new files are copied; the mirror never deletes)
+    if [ -d '$APP_DIR/data/images' ]; then
+        mkdir -p '$BACKUP_DIR/images'
+        rsync -a '$APP_DIR/data/images/' '$BACKUP_DIR/images/'
+        echo 'Pictures mirrored to: $BACKUP_DIR/images'
+    fi
     
     # Keep only last 10 backups
     cd '$BACKUP_DIR' && ls -t specgen_backup_*.db 2>/dev/null | tail -n +11 | xargs rm -f || true

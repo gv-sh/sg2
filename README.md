@@ -19,7 +19,8 @@ graph TB
     end
     
     subgraph "Data Layer"
-        SQLite[(SQLite Database<br/>Categories, Parameters,<br/>Generated Content)]
+        SQLite[(SQLite Database<br/>Categories, Parameters,<br/>Stories text)]
+        Images[(data/images<br/>Story pictures as files)]
         OpenAI[OpenAI API<br/>GPT & DALL-E]
     end
     
@@ -29,6 +30,7 @@ graph TB
     Routes --> Middleware
     Middleware --> Services
     Services --> SQLite
+    Services --> Images
     Services --> OpenAI
     
     style Express fill:#e1f5fe
@@ -60,6 +62,7 @@ graph LR
         subgraph "Image Serving"
             ImageOrig["/api/images/:id/original<br/>🖼️ Full Resolution"]
             ImageThumb["/api/images/:id/thumbnail<br/>🖼️ Thumbnail"]
+            ImageSmall["/api/images/:id/medium · /tile<br/>🖼️ Phone size, square tile"]
         end
         
         subgraph "System & Health"
@@ -110,7 +113,11 @@ graph LR
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET` | `/api/images/:id/original` | Get original resolution image |
-| `GET` | `/api/images/:id/thumbnail` | Get thumbnail image |
+| `GET` | `/api/images/:id/thumbnail` | 640 wide JPEG thumbnail |
+| `GET` | `/api/images/:id/medium` | 768 wide WebP, used on phones |
+| `GET` | `/api/images/:id/tile` | 240 square WebP, used for archive tiles |
+
+`/original` now returns a 1536 wide WebP. The untouched PNG from the image model is kept on disk (see [Data and storage](#-data-and-storage)) but is not served. Picture responses are cached by browsers for a year.
 
 ### System & Health
 | Method | Endpoint | Description |
@@ -176,11 +183,17 @@ sg2/
 │   │   ├── config.ts     # Configuration management
 │   │   ├── middleware.ts # Validation & error handling
 │   │   ├── services.ts   # Database & AI services
-│   │   ├── schema.ts     # Database schema
+│   │   ├── schema.ts     # Database schema (tables, added columns)
+│   │   ├── imageStore.ts # Story pictures as files: sizes, paths, writing
+│   │   ├── archiveIndex.ts # Cached archive list, facts, background rebuild
+│   │   ├── generationJobs.ts # Story generation jobs (story, picture, synopsis)
 │   │   └── server.ts     # Main application entry
 │   ├── shared/           # Shared components & utilities
 │   ├── admin/            # Admin React interface
 │   └── user/             # User React interface
+├── scripts/              # One-off maintenance scripts (see below)
+├── content/              # Plain-language content for Create Story (learning.json)
+├── data/                 # Database and pictures, not in git (see below)
 ├── tests/                # Test suites
 ├── public/               # Static assets
 └── build/                # Production builds
@@ -219,7 +232,8 @@ HOST=localhost                      # Server host
 OPENAI_API_KEY=your_key_here        # OpenAI API key for GPT and DALL-E
 
 # Database
-DB_PATH=./data/specgen.db           # SQLite database path
+DB_PATH=./data/specgen.db           # SQLite database path. Pictures go in an
+                                    # images/ folder next to it (data/images)
 
 # CORS & Security (Production)
 ALLOWED_ORIGINS=https://yourdomain.com  # Comma-separated origins
@@ -264,13 +278,13 @@ npm run type-check:server
 | `npm test` | Run all test suites |
 | `npm run lint` | Lint all source code |
 | `npm run type-check` | TypeScript type checking |
-| `npm run clean` | Clean build artifacts and database |
+| `npm run clean` | Remove node_modules, build and dist (never touches data/) |
 
 ## 🎯 Key Features
 
 ### 🤖 AI-Powered Generation
-- **OpenAI GPT-4** for creative story generation
-- **DALL-E 3** for accompanying artwork
+- **OpenAI** text model for stories and synopses (gpt-4o-mini at the time of writing; set in admin settings)
+- **OpenAI** image model for the accompanying picture
 - **Smart prompting** with cultural context for India/Global South
 - **Configurable parameters** via admin interface
 
@@ -291,19 +305,76 @@ npm run type-check:server
 
 ### 🎨 User Experience
 - **Interactive content generation** with real-time feedback
-- **Image processing** with thumbnails and optimization
+- **Pictures** stored as files in four sizes, so phones and the archive load small images
 - **PDF export** capabilities  
 - **Responsive design** for all devices
 - **3D visualizations** with Three.js
 
+## 💾 Data and storage
+
+Everything the site creates lives in `data/` (gitignored). On the server that is `/home/ubuntu/sg2/data/`.
+
+```
+data/
+├── specgen.db                  # SQLite: layers, building blocks, settings, story text
+└── images/
+    ├── master/<story id>.png   # original picture from the image model, untouched
+    └── <story id>/
+        ├── full.webp           # 1536 wide, story page        -> /api/images/<id>/original
+        ├── medium.webp         # 768 wide, phones             -> /api/images/<id>/medium
+        ├── tile.webp           # 240 square, archive tiles    -> /api/images/<id>/tile
+        └── thumb.jpg           # 640 wide                     -> /api/images/<id>/thumbnail
+```
+
+- The database holds text only and is small (about 1 MB for 240 stories). The pictures are about 2.3 MB per story, most of it the PNG master.
+- `generated_content.image_file` holds the story id once its picture files exist. The server checks the files, not this column, when serving a picture.
+- **A full backup is the database plus `data/images`.** Neither is enough alone. `./backup-database.sh backup` and the deploy script do both (see DEPLOYMENT.md).
+- To make the smaller sizes again, for example after changing a size, re-run `writeImageFiles()` from `src/server/imageStore.ts` on each master. The masters are why this is possible, so never delete `images/master`.
+
+### How a new story is saved
+1. `generationJobs.ts` writes the story text to `generated_content`.
+2. The picture comes back from the image model. `attachImage()` in `services.ts` writes the master and the four sizes to `data/images`, then sets `image_file`.
+3. A synopsis (up to 35 words) is generated and saved to `synopsis`.
+4. The cached archive list (`archiveIndex.ts`) notices the change and rebuilds in the background.
+
+### Older databases
+Before Dec 2026, pictures were stored inside the database (`image_blob`, `image_thumbnail`). Those columns still exist so an old copy can be opened, and the server still serves pictures from them for any story without files. `scripts/move-images-to-files.ts` moves them out (below).
+
+### Schema changes (Dec 2026)
+| Table | Column / index | Purpose |
+|-------|----------------|---------|
+| `categories` | `summary` | One-line description of a layer on Create Story |
+| `parameters` | `question`, `today` | Plain-language question for a building block, and where the world is today |
+| `generated_content` | `synopsis` | Up to 35 words, shown on archive cards and the phone home page |
+| `generated_content` | `image_file` | Set to the story id once its picture files are written |
+| `generated_content` | `image_blob`, `image_thumbnail` | Old: now empty. Kept so older copies still open |
+| index | `idx_content_synopsis` | Archive change check without reading whole rows |
+| index | `idx_content_has_picture` | Same, for "has a picture" (database or file) |
+
+Option meanings are stored in each parameter's existing `parameter_values` JSON, and slider words and end labels in its `parameter_config` JSON. Both are written by `scripts/apply-content.ts`; no new columns were needed for them.
+
+## 🧰 Maintenance scripts
+
+All live in `scripts/`, run with `npx tsx`, and read `DB_PATH`. On the server run them from `~/sg2`. Each has `--dry-run`, backs up the database next to itself before writing (`<db>.before-<name>-<time>`), and is safe to run again. Delete those backups once you are happy, they are full copies.
+
+| Script | What it does |
+|--------|--------------|
+| `move-images-to-files.ts` | One-time: moves pictures out of the database into `data/images`. Run without flags to write the files, check the site, back up `data/images`, then `--clear` to empty the database copies and shrink the file. Done on the live server on 10 Dec 2026. |
+| `write-synopses.ts` | Writes a synopsis for every story without one. New stories get one automatically. Needs the OpenAI key. `--limit N` to try a few. |
+| `apply-content.ts <file>` | Loads plain-language layer summaries, building-block questions and option meanings from `content/learning.json`. Only what the file mentions changes. |
+
+Long runs on the server: use `nohup ... > run.log 2>&1 &` and `tail -f run.log`, so a dropped connection does not stop the script.
+
 ## 🔧 Development
 
 ### Database Schema
-The application uses SQLite with the following main entities:
-- **Categories** - Grouping for generation parameters
-- **Parameters** - Configurable options for story generation
-- **Generated Content** - Stories with metadata and images
-- **Settings** - Application configuration
+SQLite, defined in `src/server/schema.ts`. Main tables:
+- **categories**: the layers on Create Story
+- **parameters**: the building blocks inside each layer
+- **generated_content**: stories, with their choices, year, synopsis and picture reference
+- **settings**: application configuration (models, prompts)
+
+Columns added after the first release are listed in `ADDED_COLUMNS` in `schema.ts`. The server adds any that are missing when it starts, so an older database keeps working without a manual migration. See [Schema changes](#schema-changes-dec-2026) for what was added and why.
 
 ### API Documentation
 Interactive API documentation is available at `/api/system/docs` when the server is running.

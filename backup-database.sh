@@ -1,7 +1,14 @@
 #!/bin/bash
 
 # SpecGen v2 Database Backup Utility
-# Manual backup and restore utility for the SQLite database
+# Manual backup and restore utility for the SQLite database and story pictures.
+#
+# Since Dec 2026 the database holds text only (about 1 MB). Story pictures live
+# as files in data/images. A backup copies both:
+#   database -> backups/specgen_backup_<time>.db   (one file per backup)
+#   pictures -> backups/images/                    (one mirror, only new files copied)
+# The pictures mirror never deletes, so a picture stays backed up even if its
+# story is removed later.
 
 set -e
 
@@ -24,7 +31,7 @@ usage() {
     echo "Usage: $0 [COMMAND] [OPTIONS]"
     echo ""
     echo "Commands:"
-    echo "  backup          Create a timestamped backup of the remote database"
+    echo "  backup          Back up the remote database and mirror its story pictures"
     echo "  download        Download the latest database backup to local machine"
     echo "  list            List all available backups on remote server"
     echo "  restore         Restore database from a specific backup"
@@ -89,6 +96,11 @@ create_backup() {
         if [ -f "./data/specgen.db" ]; then
             cp "./data/specgen.db" "$LOCAL_BACKUP_DIR/specgen_backup_$TIMESTAMP.db"
             echo -e "${GREEN}✅ Local database backed up to: $LOCAL_BACKUP_DIR/specgen_backup_$TIMESTAMP.db${NC}"
+            if [ -d "./data/images" ]; then
+                mkdir -p "$LOCAL_BACKUP_DIR/images"
+                rsync -a "./data/images/" "$LOCAL_BACKUP_DIR/images/"
+                echo -e "${GREEN}✅ Pictures mirrored to: $LOCAL_BACKUP_DIR/images ($(du -sh "$LOCAL_BACKUP_DIR/images" | cut -f1))${NC}"
+            fi
         else
             echo -e "${RED}❌ Local database not found at ./data/specgen.db${NC}"
             exit 1
@@ -107,6 +119,14 @@ create_backup() {
                 
                 # Show backup size
                 du -h '$BACKUP_DIR/specgen_backup_$TIMESTAMP.db'
+
+                # Mirror story pictures (only new files are copied)
+                if [ -d '$APP_DIR/data/images' ]; then
+                    mkdir -p '$BACKUP_DIR/images'
+                    rsync -a '$APP_DIR/data/images/' '$BACKUP_DIR/images/'
+                    echo 'Pictures mirrored to: $BACKUP_DIR/images'
+                    du -sh '$BACKUP_DIR/images'
+                fi
             else
                 echo 'No database found at $APP_DIR/data/specgen.db'
                 exit 1
@@ -137,6 +157,14 @@ download_backup() {
     copy_from_ec2 "$LATEST_BACKUP" "$LOCAL_BACKUP_DIR/$BACKUP_FILENAME"
     
     echo -e "${GREEN}✅ Downloaded backup: $LOCAL_BACKUP_DIR/$BACKUP_FILENAME${NC}"
+
+    # Pictures: bring down the server's pictures mirror (only new files)
+    if run_on_ec2 "test -d '$BACKUP_DIR/images'"; then
+        echo -e "${YELLOW}📥 Downloading pictures (only new ones)...${NC}"
+        mkdir -p "$LOCAL_BACKUP_DIR/images"
+        rsync -a -e "ssh -i $EC2_KEY" "$EC2_HOST:$BACKUP_DIR/images/" "$LOCAL_BACKUP_DIR/images/"
+        echo -e "${GREEN}✅ Pictures in: $LOCAL_BACKUP_DIR/images${NC}"
+    fi
     
     # Show backup size
     echo -e "${BLUE}📊 Backup size: $(du -h "$LOCAL_BACKUP_DIR/$BACKUP_FILENAME" | cut -f1)${NC}"
@@ -196,6 +224,8 @@ restore_database() {
             # Restore the backup
             cp "$LOCAL_BACKUP_DIR/$BACKUP_NAME" "./data/specgen.db"
             echo -e "${GREEN}✅ Local database restored from: $BACKUP_NAME${NC}"
+            echo -e "${BLUE}ℹ️  Pictures are not touched. If data/images is missing, copy them back:${NC}"
+            echo -e "${BLUE}   rsync -a $LOCAL_BACKUP_DIR/images/ ./data/images/${NC}"
         else
             echo -e "${RED}❌ Backup file not found: $LOCAL_BACKUP_DIR/$BACKUP_NAME${NC}"
             exit 1
@@ -234,6 +264,8 @@ restore_database() {
         run_on_ec2 "cd '$APP_DIR' && npx pm2 start sg2"
         
         echo -e "${GREEN}✅ Remote database restore completed${NC}"
+        echo -e "${BLUE}ℹ️  Pictures are not touched. If data/images is missing on the server, copy them back there:${NC}"
+        echo -e "${BLUE}   rsync -a $BACKUP_DIR/images/ $APP_DIR/data/images/${NC}"
     fi
 }
 

@@ -28,7 +28,7 @@
     "test:server-system": "NODE_ENV=test NODE_OPTIONS='--experimental-vm-modules --no-warnings' jest --runInBand tests/server-system.test.js --config tests/jest.config.mjs --colors=true",
     "test:client": "react-scripts test --watchAll=false",
     "lint": "eslint src/",
-    "clean": "rm -rf node_modules build src/server/data/*.db dist"
+    "clean": "rm -rf node_modules build dist"
   },
   "keywords": [
     "specgen",

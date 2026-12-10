@@ -225,7 +225,7 @@ EC2_HOST="ubuntu@your-ec2-instance.amazonaws.com" ./update-app.sh
 ```
 
 **What the update script does:**
-- ✅ **Database Protection**: Creates timestamped backup before update
+- ✅ **Database Protection**: Creates timestamped backup before update, and mirrors `data/images` to `~/backups/images`
 - ✅ **Environment Sync**: Copies your local `.env` to server with production settings
 - ✅ **Smart Updates**: Only reinstalls dependencies if `package.json` changed
 - ✅ **Health Checks**: Verifies app is working after update
@@ -281,15 +281,34 @@ Use the `backup-database.sh` script for comprehensive database management:
 ./backup-database.sh backup --local
 ```
 
-### Database Location
-- **Remote**: `/home/ubuntu/sg2/data/specgen.db`
-- **Local**: `./data/specgen.db`
+### Database and Picture Locations
+- **Database (remote)**: `/home/ubuntu/sg2/data/specgen.db`
+- **Pictures (remote)**: `/home/ubuntu/sg2/data/images/`
+- **Local**: `./data/specgen.db` and `./data/images/`
 - **Backups**: `/home/ubuntu/backups/` (remote) or `./backups/` (local)
 
+Since 10 Dec 2026 the database holds text only (about 1 MB). Story pictures are files in `data/images`, about 2.3 MB per story. See "Data and storage" in README.md for the folder layout.
+
+**A full backup is both.** The database alone restores stories without pictures.
+
 ### Automatic Backup Strategy
-- **Update Script**: Creates backup before every update
-- **Retention**: Keeps last 10 backups automatically
-- **Naming**: `specgen_backup_YYYYMMDD_HHMMSS.db`
+- **Update Script**: Backs up the database and mirrors pictures before every update
+- **Database backups**: `specgen_backup_YYYYMMDD_HHMMSS.db`, last 10 kept
+- **Pictures**: one mirror at `~/backups/images/`. Only new files are copied, and nothing is ever deleted from it, so it stays small to update
+- **Restoring**: `./backup-database.sh restore` restores the database only. If pictures are missing, copy them back on the server with `rsync -a ~/backups/images/ ~/sg2/data/images/`
+- **Downloading**: `./backup-database.sh download` also brings the pictures mirror to `./backups/images/` on your machine. The first time is about 0.5 GB, later runs only copy new pictures
+
+### Disk Space
+The server disk is 29 GB. Things that grow:
+- `~/backups/`: database copies are now small, the pictures mirror grows with the stories
+- `~/sg2/data/specgen.db.before-*`: backups made by the maintenance scripts, full copies of the database. Delete once a change has settled
+- `~/.npm`: package download cache, safe to clear with `npm cache clean --force`
+- Old kernels and packages: `sudo apt autoremove --purge && sudo apt clean`
+
+Keep `~/.cache/puppeteer`: it is the browser the app uses to render images.
+
+### Maintenance Log
+- **10 Dec 2026**: Story pictures moved out of the database into `data/images` (`scripts/move-images-to-files.ts`, then `--clear`). Database went from 519 MB to 1.2 MB. Pictures backed up to `~/backups/images_20261210`. Old backups, npm cache and an old kernel removed; free space went from 6 GB to about 16 GB. An unfinished kernel update (7.0.0-1014) was completed; it takes effect on the next restart.
 
 ## Environment Configuration
 

@@ -1,5 +1,6 @@
 // The Archive page: every story as a cone of futures (default) or a grid with rhythm.
-// Both views share the same console: five broad themes and a timeline from now to 2100.
+// Both views share the five broad themes. The cone travels a timeline from now to 2100;
+// the grid picks a decade from a list.
 // View, theme and decade live in the address (?view=grid&theme=planet&decade=2070)
 // so the back button returns to the same place.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -13,6 +14,7 @@ import ArchiveCone, { canUseWebGL, useDarkMode } from '../archive/ArchiveCone.js
 import ArchiveGrid from '../archive/ArchiveGrid.jsx';
 import { ThemeChips } from '../archive/ArchiveFilters.jsx';
 import GridConsole from '../archive/GridConsole.jsx';
+import { inDecade } from '../archive/DecadeMenu.jsx';
 import PageHeader from '../layout/PageHeader.jsx';
 
 const ConeIcon = () => (
@@ -98,7 +100,7 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
   const themeIds = useMemo(() => (index?.themes || []).map((t) => t.id), [index]);
   const theme = themeIds.includes(params.get('theme')) ? params.get('theme') : 'all';
   const decadeParam = Number(params.get('decade'));
-  const decade = Number.isFinite(decadeParam) && decadeParam > 0 ? decadeParam : 'all';
+  const decade = params.get('decade') === 'reached' ? 'reached' : Number.isFinite(decadeParam) && decadeParam > 0 ? decadeParam : 'all';
 
   const update = (changes) => {
     const next = new URLSearchParams(params);
@@ -113,7 +115,7 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
 
   const gridStories = useMemo(() => stories.filter((s) => {
     if (theme !== 'all' && !(s.themes || []).includes(theme)) return false;
-    if (decade !== 'all' && !(s.year >= decade && s.year < decade + 10)) return false;
+    if (!inDecade(s, decade)) return false;
     return true;
   }), [stories, theme, decade]);
 
@@ -173,7 +175,7 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
             onOpen={openStory}
             onFail={() => setConeFailed(true)}
             dark={dark}
-            initialDecade={decade === 'all' ? null : decade}
+            initialDecade={typeof decade === 'number' ? decade : null}
             onDecadeChange={onConeDecade}
             className="absolute inset-0"
           >
@@ -214,6 +216,7 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
           decade={decade}
           theme={theme}
           onDecade={(d) => update({ decade: d })}
+          dark={dark}
           header={(
             <PageHeader
               title="An Archive of Futures"

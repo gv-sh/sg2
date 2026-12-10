@@ -33,7 +33,7 @@ export const ThemeChips = ({ themes, active, onChange, total, overlay = false, s
     );
   };
   return (
-    <div className={scroll && small ? '-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:justify-center md:overflow-visible md:px-0' : scroll ? '-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0' : `flex flex-wrap ${small ? 'justify-center gap-2' : 'gap-2.5'}`} role="group" aria-label="Themes">
+    <div className={scroll && small ? '-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0' : scroll ? '-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0' : `flex flex-wrap ${small ? 'justify-center gap-2' : 'gap-2.5'}`} role="group" aria-label="Themes">
       {chip('all', 'All', total)}
       {themes.map((t) => chip(t.id, t.label, t.count))}
     </div>

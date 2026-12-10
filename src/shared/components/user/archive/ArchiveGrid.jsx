@@ -84,6 +84,7 @@ const FeatureCard = ({ story, onOpen, ring }) => (
     <span className="absolute inset-x-6 bottom-6 flex flex-col gap-1.5 text-white">
       {story.year && <span className="text-6xl font-extrabold leading-none tracking-tight text-primary md:text-7xl">{story.year}</span>}
       <span className="text-2xl font-extrabold leading-tight md:text-[32px]">{story.title}</span>
+      {story.synopsis && <span className="max-w-[560px] text-[15px] leading-snug text-white/85 line-clamp-2">{story.synopsis}</span>}
       <span className="text-sm text-white/70">{formatDate(story.created_at)}</span>
     </span>
   </CardLink>
@@ -99,6 +100,7 @@ const StandardCard = ({ story, onOpen, ring }) => (
     <span className="flex flex-col gap-2 p-[18px] text-card-foreground">
       {story.year && <span className="text-[32px] font-extrabold leading-none text-primary">{story.year}</span>}
       <span className="text-lg font-bold leading-snug line-clamp-2">{story.title}</span>
+      {story.synopsis && <span className="text-[14px] leading-snug text-muted-foreground line-clamp-2">{story.synopsis}</span>}
       <span className="text-[13px] text-muted-foreground">{formatDate(story.created_at)}</span>
     </span>
   </CardLink>

@@ -1,7 +1,7 @@
 // src/pages/Landing.jsx
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import ShakeToLand from './landing/ShakeToLand.jsx';
+import HoldToTravel, { HoldHint } from './landing/HoldToTravel.jsx';
 import { ArrowRight } from 'lucide-react';
 import { BadgePlus } from 'lucide-react';
 import GalaxyParticles from '../../shared/components/ui/GalaxyParticles';
@@ -25,33 +25,39 @@ const Landing = ({ onClearSession }) => {
 
   return (
     <>
-    {/* Phone: the question, the archive, and shake to land in a future */}
-    <div className="md:hidden relative flex h-full flex-col overflow-hidden">
-      <GalaxyParticles />
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{ background: 'radial-gradient(ellipse at 50% 40%, hsl(var(--background) / 0.85) 0%, hsl(var(--background) / 0.5) 60%, hsl(var(--background) / 0.2) 100%)' }}
-      />
-      <div className="relative z-10 flex flex-col gap-[18px] px-6 pt-16">
-        <h1 className="m-0 text-[44px] font-bold leading-[1.05] tracking-tight text-primary">
-          What kind of <i>futures</i> do you envision?
-        </h1>
-        <div className="text-[17px] leading-normal text-foreground/80">
-          Explore speculative futures, challenge assumptions, and shape worlds that reflect the values you believe in.
-        </div>
-        <Link
-          to="/library"
-          className="mt-1 self-start text-[17px] font-semibold text-primary underline decoration-2 underline-offset-[6px]"
-        >
-          Explore the archive →
-        </Link>
-        {count > 0 && (
-          <div className="text-sm text-muted-foreground"><b className="text-foreground">{count}</b> futures imagined so far</div>
+    {/* Phone: the question, the archive, and press and hold to travel to a future */}
+    <div className="md:hidden h-full">
+      <HoldToTravel startNow={Boolean(location.state?.land)} onCount={setCount}>
+        {({ holding }) => (
+          <div className="relative flex h-full flex-col overflow-hidden">
+            <GalaxyParticles />
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{ background: 'radial-gradient(ellipse at 50% 40%, hsl(var(--background) / 0.85) 0%, hsl(var(--background) / 0.5) 60%, hsl(var(--background) / 0.2) 100%)' }}
+            />
+            <div className="relative z-10 flex flex-col gap-[18px] px-6 pt-16">
+              <h1 className="m-0 text-[44px] font-bold leading-[1.05] tracking-tight text-primary">
+                What kind of <i>futures</i> do you envision?
+              </h1>
+              <div className="text-[17px] leading-normal text-foreground/80">
+                Explore speculative futures, challenge assumptions, and shape worlds that reflect the values you believe in.
+              </div>
+              <Link
+                to="/library"
+                className="mt-1 self-start text-[17px] font-semibold text-primary underline decoration-2 underline-offset-[6px]"
+              >
+                Explore the archive →
+              </Link>
+              {count > 0 && (
+                <div className="text-sm text-muted-foreground"><b className="text-foreground">{count}</b> futures imagined so far</div>
+              )}
+            </div>
+            <div className="relative z-10 mt-auto pb-16">
+              <HoldHint holding={holding} />
+            </div>
+          </div>
         )}
-      </div>
-      <div className="relative z-10 mt-auto pb-16">
-        <ShakeToLand startNow={Boolean(location.state?.land)} onCount={setCount} />
-      </div>
+      </HoldToTravel>
     </div>
 
     <div className="hidden md:flex items-center justify-center h-full relative">

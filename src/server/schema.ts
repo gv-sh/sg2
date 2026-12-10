@@ -69,7 +69,8 @@ export const TABLES: TablesDefinition = {
       'thumbnail_size_bytes INTEGER DEFAULT 0',
       'prompt_data TEXT',
       'metadata TEXT',
-      'created_at DATETIME DEFAULT CURRENT_TIMESTAMP'
+      'created_at DATETIME DEFAULT CURRENT_TIMESTAMP',
+      'synopsis TEXT'
     ],
     indexes: [
       'CREATE INDEX idx_content_created_at ON generated_content(created_at DESC)'
@@ -248,7 +249,9 @@ export const ADDED_COLUMNS: { table: string; column: string; definition: string 
   // The building block (parameter) as a plain question: "How do people pay for things?"
   { table: 'parameters', column: 'question', definition: "TEXT DEFAULT ''" },
   // Where the real world is today: "India uses the rupee, which is fiat money."
-  { table: 'parameters', column: 'today', definition: "TEXT DEFAULT ''" }
+  { table: 'parameters', column: 'today', definition: "TEXT DEFAULT ''" },
+  // What happens in a story, in about 30 words: shown when landing in a future and on archive cards
+  { table: 'generated_content', column: 'synopsis', definition: 'TEXT' }
 ];
 
 /**
@@ -258,7 +261,7 @@ export const ADDED_COLUMNS: { table: string; column: string; definition: string 
 export const EXPECTED_FIELDS: ExpectedFields = {
   categories: ['id', 'name', 'description', 'created_at', 'summary'],
   parameters: ['id', 'name', 'description', 'type', 'category_id', 'parameter_values', 'parameter_config', 'created_at', 'question', 'today'],
-  generated_content: ['id', 'title', 'fiction_content', 'image_blob', 'image_thumbnail', 'image_format', 'image_size_bytes', 'thumbnail_size_bytes', 'prompt_data', 'metadata', 'created_at'],
+  generated_content: ['id', 'title', 'fiction_content', 'image_blob', 'image_thumbnail', 'image_format', 'image_size_bytes', 'thumbnail_size_bytes', 'prompt_data', 'metadata', 'created_at', 'synopsis'],
   settings: ['key', 'value', 'data_type']
 };
 

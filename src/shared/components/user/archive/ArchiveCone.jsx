@@ -742,7 +742,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
                 That year has come. Did it turn out this way?
               </span>
             ) : (
-              selectedStory.quote && <span className="line-clamp-3 text-sm italic leading-snug text-muted-foreground">{selectedStory.quote}</span>
+              (selectedStory.synopsis || selectedStory.quote) && <span className={`line-clamp-3 text-sm leading-snug text-muted-foreground ${selectedStory.synopsis ? '' : 'italic'}`}>{selectedStory.synopsis || selectedStory.quote}</span>
             )}
             <span className="text-sm font-semibold text-primary">Open story →</span>
           </span>

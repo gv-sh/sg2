@@ -100,6 +100,14 @@ async function runJob(job: GenerationJob, parameters: Record<string, any>, year:
     } as any);
     job.story = saved;
     job.status = 'story_ready';
+    // A short synopsis, written alongside the image; the story never waits for it
+    aiService.generateSynopsis(story.title, story.content)
+      .then(async (synopsis) => {
+        if (!synopsis) return;
+        await dataService.setSynopsis(saved.id, synopsis);
+        if (job.story) job.story = { ...job.story, synopsis } as any;
+      })
+      .catch((e) => console.warn('Synopsis not saved:', e?.message));
     console.log(`[timing] story saved at ${Date.now() - started} ms`);
     return saved;
   })();

@@ -21,6 +21,7 @@ export interface ArchiveStory {
   image_thumbnail_url: string | null;
   themes: string[];
   quote: string | null;
+  synopsis: string | null;
   palette: string[] | null;
 }
 
@@ -96,9 +97,9 @@ let building: Promise<ArchiveIndex> | null = null;
 
 async function stateKey(): Promise<string> {
   const row = await dataService.get(
-    'SELECT COUNT(*) AS n, MAX(created_at) AS m, SUM(image_blob IS NOT NULL) AS i FROM generated_content'
+    'SELECT COUNT(*) AS n, MAX(created_at) AS m, SUM(image_blob IS NOT NULL) AS i, SUM(synopsis IS NOT NULL) AS s FROM generated_content'
   );
-  return `${row?.n || 0}|${row?.m || ''}|${row?.i || 0}`;
+  return `${row?.n || 0}|${row?.m || ''}|${row?.i || 0}|${row?.s || 0}`;
 }
 
 async function build(key: string): Promise<ArchiveIndex> {
@@ -107,7 +108,7 @@ async function build(key: string): Promise<ArchiveIndex> {
   params.forEach((p: any) => { categoryOf[p.id] = p.category_id; });
 
   const rows = await dataService.query(
-    `SELECT id, title, fiction_content, prompt_data, metadata, created_at,
+    `SELECT id, title, fiction_content, prompt_data, metadata, created_at, synopsis,
             (image_blob IS NOT NULL) AS has_image
      FROM generated_content
      ORDER BY created_at DESC`
@@ -134,6 +135,7 @@ async function build(key: string): Promise<ArchiveIndex> {
       image_thumbnail_url: r.has_image ? `/api/images/${r.id}/thumbnail` : null,
       themes: THEMES.map((t) => t.id).filter((id) => themes.has(id)),
       quote: pickQuote(r.fiction_content),
+      synopsis: r.synopsis ? String(r.synopsis) : null,
       palette: Array.isArray(meta?.palette) && meta.palette.every((c: any) => /^#[0-9a-f]{6}$/i.test(String(c)))
         ? meta.palette.slice(0, 5)
         : null

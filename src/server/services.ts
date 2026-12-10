@@ -669,7 +669,7 @@ class DataService {
     );
 
     const rows = await this.query(
-      `SELECT id, title, fiction_content, image_format, image_size_bytes, prompt_data, metadata, created_at,
+      `SELECT id, title, fiction_content, image_format, image_size_bytes, prompt_data, metadata, created_at, synopsis,
               (image_blob IS NOT NULL) AS has_image
        FROM generated_content ${whereSql}
        ORDER BY created_at ${order}
@@ -753,6 +753,10 @@ class DataService {
       'UPDATE generated_content SET image_thumbnail = ?, thumbnail_size_bytes = ? WHERE id = ?',
       [thumbnail, thumbnail.length, id]
     );
+  }
+
+  async setSynopsis(id: string, synopsis: string): Promise<void> {
+    await this.run('UPDATE generated_content SET synopsis = ? WHERE id = ?', [synopsis, id]);
   }
 
   async updateGeneratedContent(id: string, updates: { title?: string; metadata?: Record<string, any> }): Promise<GeneratedContent> {
@@ -1332,6 +1336,28 @@ Reply with JSON only, in exactly this shape: {"scene": "...", "palette": ["#rrgg
       return parsed;
     } catch (error: any) {
       console.warn('Scene generation failed, falling back to story-first:', error.response?.data || error.message);
+      return null;
+    }
+  }
+
+  /** What happens in a story, in about 30 words (two short sentences). Returns null if it fails. */
+  async generateSynopsis(title: string, storyText: string): Promise<string | null> {
+    if (!this.isConfigured) return null;
+    const fictionConfig = await this.getAISettingsConfig('fiction');
+    const prompt = `Here is a short story called "${title}".
+
+${storyText}
+
+Write a synopsis of what happens in it, for a reader deciding whether to read it.
+- Two short sentences, at most 30 words in all.
+- Plain words a 12-year-old understands. Present tense. Say what happens and what is at stake; do not give away the ending.
+- No title, no quotation marks, no "In this story". Reply with the synopsis only.`;
+    try {
+      const result = await this.chatCompletion(fictionConfig, prompt, { maxTokens: 90 });
+      const text = String(result.content || '').replace(/\s+/g, ' ').replace(/^["'\s]+|["'\s]+$/g, '').trim();
+      return text.length > 10 ? text : null;
+    } catch (error: any) {
+      console.warn('Synopsis failed:', error.response?.data || error.message);
       return null;
     }
   }

@@ -22,7 +22,7 @@ const MainLayout = ({ children, onShowTour, className }) => {
       <main className={cn("flex-1 pt-0 md:pt-14 w-full", useDynamicHeight ? "" : "px-6", libraryPadding)}>
         <div className={useDynamicHeight 
           ? "min-h-screen md:min-h-[calc(100vh-5rem-4rem)]" 
-          : "h-screen md:h-[calc(100vh-3.5rem-3.25rem)] bg-background"}>
+          : "h-screen md:h-[calc(100vh-3.5rem-2.5rem)] bg-background"}>
           {children}
         </div>
       </main>

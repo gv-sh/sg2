@@ -5,6 +5,7 @@ import StoryLibrary from '../../shared/components/user/stories/StoryLibrary';
 import StoryViewer from '../../shared/components/user/stories/StoryViewer';
 import GenerationReveal from '../../shared/components/user/stories/GenerationReveal';
 import GenerationControls from '../../shared/components/user/generation/GenerationControls';
+import PageHeader from '../../shared/components/user/layout/PageHeader.jsx';
 import { useGeneration } from '../hooks/useGeneration';
 import { fetchStoryById } from '../services/api';
 import { Alert, AlertDescription } from '../../shared/components/ui/alert.tsx';
@@ -16,6 +17,25 @@ const GeneratingView = ({ error, progress }) => (
   <GenerationReveal progress={progress} error={error} />
 );
 
+// The story page's slim title row: the archive it belongs to, the year it imagines
+const StoryPageHeader = ({ story, onBack, line }) => (
+  <PageHeader
+    as="p"
+    inset
+    title="An Archive of Futures"
+    line={line || (story?.year ? `A future imagined for ${story.year}` : null)}
+    actions={
+      <button
+        type="button"
+        onClick={onBack}
+        className="flex h-9 items-center rounded-full border border-border px-4 text-[14px] text-foreground/80 hover:border-foreground/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        ← Back to the archive
+      </button>
+    }
+  />
+);
+
 const StoryView = ({ 
   activeStory, 
   generatedContent, 
@@ -24,15 +44,20 @@ const StoryView = ({
   regenerateStory,
   handleCreateNew, 
   loading,
-  instagramData
+  instagramData,
+  slimHeader = false
 }) => (
   <>
-    <GenerationControls
-      activeStory={activeStory}
-      generatedContent={generatedContent}
-      onBackToLibrary={handleBackToLibrary}
-      storyTitle={activeStory?.title || storyTitle}
-    />
+    {slimHeader ? (
+      <StoryPageHeader story={activeStory} onBack={handleBackToLibrary} />
+    ) : (
+      <GenerationControls
+        activeStory={activeStory}
+        generatedContent={generatedContent}
+        onBackToLibrary={handleBackToLibrary}
+        storyTitle={activeStory?.title || storyTitle}
+      />
+    )}
     <StoryViewer
       story={activeStory}
       onBackToLibrary={handleBackToLibrary}
@@ -259,10 +284,7 @@ const Generation = ({
     if (!activeStory && loading) {
     return (
     <div className="bg-card rounded-md h-full overflow-auto">
-    <GenerationControls
-    onBackToLibrary={handleBackToLibrary}
-    storyTitle="Loading story..."
-    />
+    <StoryPageHeader onBack={handleBackToLibrary} line="Loading story…" />
     <div className="flex items-center justify-center h-[calc(100%-4rem)]">
     <div className="text-center">
     <RefreshCw className="h-10 w-10 text-primary animate-spin mx-auto mb-4" />
@@ -278,10 +300,7 @@ const Generation = ({
     if (!activeStory && !loading) {
       return (
         <div className="bg-card rounded-md h-full overflow-auto">
-          <GenerationControls
-            onBackToLibrary={handleBackToLibrary}
-            storyTitle="Error"
-          />
+          <StoryPageHeader onBack={handleBackToLibrary} line="Story not found" />
           <div className="flex items-center justify-center h-[calc(100%-4rem)]">
             <div className="text-center max-w-md">
               <AlertTriangle className="h-10 w-10 text-destructive mx-auto mb-4" />
@@ -316,6 +335,7 @@ const Generation = ({
           handleCreateNew={handleCreateNew}
           loading={loading}
           instagramData={instagramData || activeStory?.metadata?.instagram}
+          slimHeader
         />
       </div>
     );

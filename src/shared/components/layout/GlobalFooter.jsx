@@ -4,9 +4,9 @@ import { ThemeToggle } from '../user/theme/theme-toggle.jsx';
 
 const GlobalFooter = () => {
   return (
-    <footer className="hidden md:block fixed bottom-0 left-0 right-0 border-t py-4 text-center text-sm text-muted-foreground bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 z-40">
-      <div className="flex items-center justify-between px-4 sm:px-6 lg:px-8">
-        <p className="text-left">
+    <footer className="hidden md:flex fixed bottom-0 left-0 right-0 h-10 items-center border-t text-center text-[13px] text-muted-foreground bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 z-40">
+      <div className="flex w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <p className="m-0 truncate text-left">
           Conceptualized by <a 
             href="https://www.debanshubhaumik.com" 
             target="_blank" 

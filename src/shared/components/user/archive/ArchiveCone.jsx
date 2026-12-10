@@ -4,10 +4,12 @@
 // Scroll, swipe, the arrow keys or the timeline carry the camera from a side
 // view of the whole cone into the cone and along it through time.
 // Drag turns the cone around its own axis. Tap a dot for its card, tap again to read.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import dotTextureURL from '../../ui/img/dotTexture.png';
 import { prefersReducedMotion } from '../stories/HeroEffects.jsx';
+import DensityTimeline from './DensityTimeline.jsx';
+import { START_YEAR, END_YEAR, FIRST_YEAR, SPAN, clamp, yearToT, tToYear, decadeOf, isReached } from './timeline.js';
 
 const PALETTES = {
   dark: { stars: ['#E16740', '#4A9BE0', '#F1B828'], dim: '#8a8a8a', dimAlpha: 0.16, past: '#9a9a9a', line: 0x9a9a9a },
@@ -35,16 +37,11 @@ export const useDarkMode = () => {
   }, []);
   return dark;
 };
-const START_YEAR = new Date().getFullYear(); // the cone always starts at now
-const END_YEAR = 2100;                        // the latest year a story can be set in
-const FIRST_YEAR = 2025;                      // the earliest stories in the archive
-const SPAN = Math.max(1, END_YEAR - START_YEAR);
 const LENGTH = 1000;      // length of the cone along its axis (x)
 const RADIUS = 300;       // radius of the open end
 const START_RADIUS = 0.45; // the cone is already wide at now, like the home page sphere
 const PAST_LENGTH = 300;  // the line behind now that carries the futures we've already reached
 const THEME_ORDER = ['planet', 'money', 'people', 'technology', 'power'];
-const TICKS = [START_YEAR, ...[2050, 2075, 2100].filter((y) => y > START_YEAR + 8 && y <= END_YEAR)];
 const OVERVIEW_END = 0.06; // travel below this blends from the side view into the cone
 
 const hash01 = (str, salt = 0) => {
@@ -65,9 +62,7 @@ export const canUseWebGL = () => {
   }
 };
 
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const yearToT = (year) => clamp((year - START_YEAR) / SPAN, 0, 1);
-export const travelToYear = (travel) => Math.round(START_YEAR + clamp(travel, 0, 1) * SPAN);
+export const travelToYear = tToYear;
 
 /** Where a story sits: t along the cone (0 = now, 1 = 2100), rho out from the axis, phi around it.
     Stories set in years already passed sit on a line behind the tip instead (past: true). */
@@ -88,7 +83,7 @@ export const conePlace = (story) => {
   return { past: false, t, rho, phi };
 };
 
-export const isReached = (story) => Boolean(story.year && story.year < START_YEAR);
+export { isReached };
 const createdYear = (story) => {
   const d = new Date(story.created_at);
   return Number.isNaN(d.getTime()) ? null : d.getFullYear();
@@ -99,6 +94,7 @@ const VERTEX = `
   attribute float alpha;
   attribute vec3 customColor;
   attribute float phase;
+  attribute float blur;
   uniform float uScale;
   uniform float uTime;
   uniform float uBreath;
@@ -106,8 +102,10 @@ const VERTEX = `
   uniform float uCamX;
   varying vec3 vColor;
   varying float vAlpha;
+  varying float vBlur;
   void main() {
     vColor = customColor;
+    vBlur = blur;
     // Drift in and out from the axis, like the dots on the home page
     float b = 1.0 + uBreath * 0.14 * sin(uTime * (0.35 + phase * 0.25) + phase * 6.2831);
     vec3 p = vec3(position.x + uBreath * 4.0 * sin(uTime * 0.2 + phase * 9.0), position.y * b, position.z * b);
@@ -115,9 +113,9 @@ const VERTEX = `
     // Stories from years already passed stay lit a little dimmer and fly past
     // the camera towards the edges of the screen; they fade only as they reach it
     float passed = 1.0 - smoothstep(-60.0, 0.0, world.x - uNowX);
-    vAlpha = alpha * (1.0 - 0.35 * passed) * smoothstep(8.0, 70.0, world.x - uCamX);
+    vAlpha = alpha * (1.0 - 0.35 * passed) * smoothstep(8.0, 70.0, world.x - uCamX) * (1.0 - 0.4 * blur);
     vec4 mv = viewMatrix * world;
-    gl_PointSize = min(46.0, size * (uScale / -mv.z));
+    gl_PointSize = min(46.0 + 30.0 * blur, size * (1.0 + 1.6 * blur) * (uScale / -mv.z));
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -126,15 +124,19 @@ const FRAGMENT = `
   uniform sampler2D pointTexture;
   varying vec3 vColor;
   varying float vAlpha;
+  varying float vBlur;
   void main() {
     vec4 t = texture2D(pointTexture, gl_PointCoord);
-    gl_FragColor = vec4(vColor, t.a * vAlpha);
+    // Out of focus: a soft round blur instead of the crisp dot
+    float d = length(gl_PointCoord - 0.5) * 2.0;
+    float soft = exp(-d * d * 2.6) * (1.0 - smoothstep(0.85, 1.0, d));
+    gl_FragColor = vec4(vColor, mix(t.a, soft * 0.7, vBlur) * vAlpha);
   }
 `;
 
 const ease = (cur, target, k) => cur + (target - cur) * k;
 
-const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className = '', dark = true, children }) => {
+const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className = '', dark = true, initialDecade = null, onDecadeChange, children }) => {
   const containerRef = useRef(null);
   const apiRef = useRef({});
   const hoverRef = useRef(null);
@@ -143,7 +145,6 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
   const nowLabelRef = useRef(null);
   const endLabelRef = useRef(null);
   const pastLabelRef = useRef(null);
-  const trackRef = useRef(null);
 
   const [hovered, setHovered] = useState(null);
   const [selected, setSelected] = useState(null);
@@ -158,7 +159,8 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
   onFailRef.current = onFail;
 
   // Travel: 0 = the side view of the whole cone at now, 1 = the far end (2150)
-  const travelTarget = useRef(0);
+  // Arriving with a decade picked (in the grid, say) flies straight there
+  const travelTarget = useRef(initialDecade ? clamp(yearToT(initialDecade + 5), 0.045, 1) : 0);
   const setTravel = useCallback((v) => {
     travelTarget.current = clamp(v, 0, 1);
   }, []);
@@ -219,6 +221,8 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
     const tCol = new Float32Array(n * 3);
     const tSize = new Float32Array(n);
     const tAlpha = new Float32Array(n);
+    const blurArr = new Float32Array(n);
+    const tBlur = new Float32Array(n);
     const places = [];
     const local = []; // positions inside the cone group (before it is turned)
     const tmp = new THREE.Color();
@@ -249,6 +253,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
     geo.setAttribute('size', new THREE.BufferAttribute(size, 1));
     geo.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1));
     geo.setAttribute('phase', new THREE.BufferAttribute(phase, 1));
+    geo.setAttribute('blur', new THREE.BufferAttribute(blurArr, 1));
     const points = new THREE.Points(geo, material);
     cone.add(points);
 
@@ -280,6 +285,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
           tCol[i * 3] = tmp.r; tCol[i * 3 + 1] = tmp.g; tCol[i * 3 + 2] = tmp.b;
           tAlpha[i] = themeId === 'all' ? 0.8 : lit ? 0.9 : 0.2;
           tSize[i] = 15;
+          tBlur[i] = focusDecade !== null ? 1 : 0;
           return;
         }
         const inFocus = focusDecade !== null && s.year >= focusDecade && s.year < focusDecade + 10;
@@ -289,9 +295,9 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
         tCol[i * 3] = tmp.r; tCol[i * 3 + 1] = tmp.g; tCol[i * 3 + 2] = tmp.b;
         let a = lit ? 1 : palette.dimAlpha;
         let sz = lit ? 18 : 12;
-        if (focusDecade !== null && lit) {
-          if (inFocus) sz *= 1.45; else a *= 0.55;
-        }
+        // While travelling, only the decade you are in is in focus (and selectable)
+        if (focusDecade !== null && inFocus) sz *= 1.35;
+        tBlur[i] = focusDecade !== null && !inFocus ? 1 : 0;
         tAlpha[i] = a;
         tSize[i] = sz;
       });
@@ -377,7 +383,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       let bestD = radius * radius;
       const travelling = travel > OVERVIEW_END * 0.6;
       for (let i = 0; i < n; i++) {
-        if (tAlpha[i] < 0.5) continue;
+        if (tAlpha[i] < 0.5 || tBlur[i] > 0.5) continue; // dimmed or out of focus: not selectable
         const s = toScreen(local[i], rect.width, rect.height);
         if (!s) continue;
         if (travelling && s.ahead < -30) continue; // already passed
@@ -536,9 +542,12 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
         size[i] = ease(size[i], tSize[i] * boost, k);
         alpha[i] = ease(alpha[i], tAlpha[i], k);
       }
+      const blurAttr = geo.getAttribute('blur');
+      for (let i = 0; i < n; i++) blurArr[i] = ease(blurArr[i], tBlur[i], k);
       colAttr.needsUpdate = true;
       sizeAttr.needsUpdate = true;
       alphaAttr.needsUpdate = true;
+      blurAttr.needsUpdate = true;
       material.uniforms.uTime.value = now / 1000;
 
       renderer.render(scene, camera);
@@ -594,25 +603,26 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
     if (e.key === 'End') { e.preventDefault(); setTravel(1); }
   };
 
-  // Timeline: drag or tap anywhere on it to travel
-  const onTrackPointer = (e) => {
-    if (e.type === 'pointermove' && e.buttons === 0) return;
-    const rect = trackRef.current.getBoundingClientRect();
-    setTravel((e.clientX - rect.left) / rect.width);
-  };
 
   const year = travelToYear(travelShown);
-  const density = useMemo(() => {
-    const counts = {};
-    stories.forEach((st) => {
-      if (st.year && st.year >= START_YEAR && st.year <= END_YEAR) counts[st.year] = (counts[st.year] || 0) + 1;
-    });
-    const bars = [];
-    for (let y = START_YEAR; y <= END_YEAR; y++) bars.push({ year: y, pct: yearToT(y) * 100, count: counts[y] || 0 });
-    return { bars, max: Math.max(1, ...Object.values(counts)) };
-  }, [stories]);
   const atNow = travelShown <= OVERVIEW_END * 0.5;
-  const focus = !atNow ? Math.floor(year / 10) * 10 : null;
+  const focus = !atNow ? decadeOf(year) : null;
+
+  // Tell the page which decade we are in, so the grid can pick it up
+  const onDecadeRef = useRef(onDecadeChange);
+  onDecadeRef.current = onDecadeChange;
+  useEffect(() => { if (onDecadeRef.current) onDecadeRef.current(focus); }, [focus]);
+
+  // Leaving a decade puts its stories out of focus, so let go of the selection
+  useEffect(() => {
+    setSelected((sel) => {
+      if (!sel) return sel;
+      const st = stories[sel.index];
+      if (!st || focus === null) return sel;
+      return st.year >= focus && st.year < focus + 10 ? sel : null;
+    });
+    setHovered(null);
+  }, [focus, stories]);
   const focusCount = focus !== null && focus <= END_YEAR
     ? stories.filter((s) => s.year >= focus && s.year < focus + 10 && (activeTheme === 'all' || (s.themes || []).includes(activeTheme))).length
     : null;
@@ -652,7 +662,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       </div>
 
       {/* Year counter */}
-      <div className="pointer-events-none absolute right-5 top-[200px] flex flex-col items-end gap-1 md:right-16 md:top-[110px]" aria-live="polite">
+      <div className="pointer-events-none absolute right-5 top-[200px] flex flex-col items-end gap-1 md:right-16 md:top-[84px]" aria-live="polite">
         <span className="text-5xl font-extrabold leading-none tracking-tight text-primary md:text-[72px]">
           {atNow ? 'Now' : focus && focus <= END_YEAR ? `${focus}s` : year}
         </span>
@@ -660,7 +670,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
           {atNow
             ? `${START_YEAR}`
             : focusCount !== null
-              ? `${year} · ${focusCount} ${focusCount === 1 ? 'future' : 'futures'} in the ${focus}s`
+              ? `${year} · ${focusCount} ${focusCount === 1 ? 'future' : 'futures'} in the ${focus}s${focusCount ? ' · select one' : ''}`
               : `${year}`}
         </span>
       </div>
@@ -678,44 +688,14 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
               Back to now
             </button>
           )}
-          <div
-            ref={trackRef}
-            role="slider"
-            tabIndex={0}
-            aria-label="Travel through time"
-            aria-valuemin={START_YEAR}
-            aria-valuemax={END_YEAR}
-            aria-valuenow={year}
-            aria-valuetext={atNow ? `Now, ${START_YEAR}` : String(year)}
-            onKeyDown={onKeyDown}
-            onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onTrackPointer(e); }}
-            onPointerMove={onTrackPointer}
-            className="relative h-[84px] cursor-pointer touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-          >
-            {/* One thin bar a year; its height is how many stories are set in that year */}
-            {density.bars.map((b) => (
-              <span
-                key={b.year}
-                className={`absolute bottom-[22px] w-[2px] -translate-x-1/2 rounded-full ${focus !== null && b.year >= focus && b.year < focus + 10 ? 'bg-primary/80' : 'bg-foreground/30'}`}
-                style={{ left: `${b.pct}%`, height: `${3 + (b.count / density.max) * 36}px` }}
-              />
-            ))}
-            {TICKS.map((t, i) => (
-              <span
-                key={`l${t}`}
-                className="absolute bottom-0 whitespace-nowrap text-[12px] text-muted-foreground"
-                style={{ left: `${yearToT(t) * 100}%`, transform: `translateX(${i === 0 ? '0' : i === TICKS.length - 1 ? '-100%' : '-50%'})` }}
-              >
-                {t === START_YEAR ? 'Now' : t}
-              </span>
-            ))}
-            {/* The needle, like a radio dial */}
-            <span className="pointer-events-none absolute bottom-[16px] h-[58px] w-[2px] -translate-x-1/2 bg-primary" style={{ left: `${clamp(travelShown, 0, 1) * 100}%` }} />
-            <span
-              className="pointer-events-none absolute bottom-[72px] h-0 w-0 -translate-x-1/2 border-x-[7px] border-t-[9px] border-x-transparent border-t-primary"
-              style={{ left: `${clamp(travelShown, 0, 1) * 100}%` }}
-            />
-          </div>
+          <DensityTimeline
+            stories={stories}
+            position={travelShown}
+            litDecade={focus}
+            valueText={atNow ? `Now, ${START_YEAR}` : String(year)}
+            onScrub={(t) => setTravel(t)}
+            onStep={(d) => setTravel(d === 'home' ? 0 : d === 'end' ? 1 : travelTarget.current + d * 0.03)}
+          />
         </div>
         <p className="m-0 text-center text-[13px] text-muted-foreground md:text-sm">
           Slide the timeline to travel through time · Drag the cone to turn it · Select a story to see it

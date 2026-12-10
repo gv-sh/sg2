@@ -1,5 +1,5 @@
 // The Archive page: every story as a cone of futures (default) or a grid with rhythm.
-// The same five broad themes filter both views; the grid also has a year slider.
+// Both views share the same console: five broad themes and a timeline from now to 2100.
 // View, theme and decade live in the address (?view=grid&theme=planet&decade=2070)
 // so the back button returns to the same place.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -11,7 +11,9 @@ import { EmptyLibrary } from './EmptyStates.jsx';
 import { fetchArchiveIndex } from '#user/services/api.js';
 import ArchiveCone, { canUseWebGL, useDarkMode } from '../archive/ArchiveCone.jsx';
 import ArchiveGrid from '../archive/ArchiveGrid.jsx';
-import { ThemeChips, YearSlider } from '../archive/ArchiveFilters.jsx';
+import { ThemeChips } from '../archive/ArchiveFilters.jsx';
+import GridConsole from '../archive/GridConsole.jsx';
+import PageHeader from '../layout/PageHeader.jsx';
 
 const ConeIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -32,7 +34,7 @@ const ViewSwitch = ({ view, onChange, coneAvailable }) => {
         type="button"
         aria-pressed={on}
         onClick={() => onChange(id)}
-        className={`flex h-11 items-center gap-2 rounded-full px-5 text-[15px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${on ? 'bg-primary font-semibold text-primary-foreground' : 'text-foreground/75 hover:text-foreground'}`}
+        className={`flex h-9 items-center gap-2 rounded-full px-4 text-[14px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${on ? 'bg-primary font-semibold text-primary-foreground' : 'text-foreground/75 hover:text-foreground'}`}
       >
         <Icon />{label}
       </button>
@@ -47,18 +49,9 @@ const ViewSwitch = ({ view, onChange, coneAvailable }) => {
   );
 };
 
-const Heading = ({ total, compact }) => (
-  <div className="flex flex-col gap-1.5">
-    <h1 className={`m-0 font-extrabold leading-[1.05] tracking-tight text-foreground ${compact ? 'text-3xl md:text-[40px]' : 'text-4xl md:text-[56px]'}`}>
-      An Archive of Futures
-    </h1>
-    <p className="m-0 text-base text-muted-foreground md:text-lg">
-      {typeof total === 'number' && total > 0
-        ? <><span className="font-semibold text-primary">{total.toLocaleString('en-IN')}</span> {total === 1 ? 'future' : 'futures'} so far</>
-        : 'Futures so far'}
-    </p>
-  </div>
-);
+const countLine = (total) => (typeof total === 'number' && total > 0
+  ? <><span className="font-semibold text-primary">{total.toLocaleString('en-IN')}</span> {total === 1 ? 'future' : 'futures'} so far</>
+  : 'Futures so far');
 
 // Phones get the grid only; the cone needs a wider screen
 const WIDE_QUERY = '(min-width: 768px)';
@@ -118,21 +111,23 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
 
   const stories = useMemo(() => index?.stories || [], [index]);
 
-  const decades = useMemo(() => {
-    const years = stories.map((s) => s.year).filter(Boolean);
-    if (!years.length) return [];
-    const lo = Math.floor(Math.min(...years) / 10) * 10;
-    const hi = Math.floor(Math.max(...years) / 10) * 10;
-    const out = [];
-    for (let d = lo; d <= hi; d += 10) out.push(d);
-    return out;
-  }, [stories]);
-
   const gridStories = useMemo(() => stories.filter((s) => {
     if (theme !== 'all' && !(s.themes || []).includes(theme)) return false;
     if (decade !== 'all' && !(s.year >= decade && s.year < decade + 10)) return false;
     return true;
   }), [stories, theme, decade]);
+
+  // The cone reports the decade it is in, so switching to the grid keeps it.
+  // Read the address fresh each time, since the cone holds on to this callback.
+  const paramsRef = React.useRef(params);
+  paramsRef.current = params;
+  const onConeDecade = useCallback((d) => {
+    const next = new URLSearchParams(paramsRef.current);
+    const cur = next.get('decade');
+    if (d === null) { if (cur === null) return; next.delete('decade'); }
+    else { if (cur === String(d)) return; next.set('decade', String(d)); }
+    setParams(next, { replace: true });
+  }, [setParams]);
 
   const openStory = useCallback((id) => navigate(`/story?id=${id}`), [navigate]);
 
@@ -164,12 +159,13 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
   );
 
   if (index && total === 0) {
-    return <div className="w-full px-6 pb-20 pt-10"><Heading total={0} /><EmptyLibrary onCreateNew={onCreateNew} /></div>;
+    return <div className="w-full pb-20"><PageHeader title="An Archive of Futures" line={countLine(0)} /><div className="px-6"><EmptyLibrary onCreateNew={onCreateNew} /></div></div>;
   }
 
   if (view === 'cone') {
     return (
-      <section className="relative h-[100svh] min-h-[520px] w-full overflow-hidden bg-background md:h-[calc(100svh-125px)]" aria-label="Archive cone">
+      // 96px = the 56px menu and the 40px footer
+      <section className="relative h-[100svh] min-h-[520px] w-full overflow-hidden bg-background md:h-[calc(100svh-96px)]" aria-label="Archive cone">
         {index ? (
           <ArchiveCone
             stories={stories}
@@ -177,6 +173,8 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
             onOpen={openStory}
             onFail={() => setConeFailed(true)}
             dark={dark}
+            initialDecade={decade === 'all' ? null : decade}
+            onDecadeChange={onConeDecade}
             className="absolute inset-0"
           >
             <ThemeChips themes={themes} active={theme} onChange={(t) => update({ theme: t })} total={total} size="sm" />
@@ -186,9 +184,12 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
             <div className="w-full max-w-md">{status}</div>
           </div>
         )}
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-start gap-4 p-5 md:flex-row md:justify-between md:p-9 md:px-16">
-          <div className="pointer-events-auto"><Heading total={total} compact /></div>
-          <div className="pointer-events-auto"><ViewSwitch view={view} onChange={(v) => update({ view: v })} coneAvailable={canCone} /></div>
+        <div className="pointer-events-none absolute inset-x-0 top-0 [&>div>*]:pointer-events-auto">
+          <PageHeader
+            title="An Archive of Futures"
+            line={countLine(total)}
+            actions={<ViewSwitch view={view} onChange={(v) => update({ view: v })} coneAvailable={canCone} />}
+          />
         </div>
         <p className="sr-only">
           The cone is a visual map of the archive. Switch to Grid for a list of every story you can browse with the keyboard.
@@ -198,32 +199,28 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
   }
 
   return (
-    <div className="w-full px-5 pb-20 pt-10 md:px-12 xl:px-[120px]">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
-        <Heading total={total} />
-        <ViewSwitch view={view} onChange={(v) => update({ view: v })} coneAvailable={canCone} />
-      </div>
-      {status}
-      {index && (
-        <>
-          <div className="mb-10 flex flex-col gap-7">
-            <div className="flex flex-col gap-3">
-              <span className="text-[13px] uppercase tracking-[0.14em] text-muted-foreground">Themes</span>
-              <ThemeChips themes={themes} active={theme} onChange={(t) => update({ theme: t })} total={total} />
-            </div>
-            {decades.length > 1 && (
-              <YearSlider decades={decades} value={decade} onChange={(d) => update({ decade: d })} />
-            )}
+    // Room at the bottom so the last cards clear the console
+    <div className="w-full pb-[200px]">
+      <PageHeader
+        title="An Archive of Futures"
+        line={countLine(total)}
+        actions={<ViewSwitch view={view} onChange={(v) => update({ view: v })} coneAvailable={canCone} />}
+      />
+      <div className="px-5 md:px-8">
+        {status}
+        {index && (gridStories.length === 0 ? (
+          <div className="flex flex-col items-center gap-4 py-16 text-center">
+            <p className="text-lg text-muted-foreground">No futures match these filters yet.</p>
+            <Button variant="outline" onClick={() => update({ theme: 'all', decade: 'all' })}>Show all futures</Button>
           </div>
-          {gridStories.length === 0 ? (
-            <div className="flex flex-col items-center gap-4 py-16 text-center">
-              <p className="text-lg text-muted-foreground">No futures match these filters yet.</p>
-              <Button variant="outline" onClick={() => update({ theme: 'all', decade: 'all' })}>Show all futures</Button>
-            </div>
-          ) : (
-            <ArchiveGrid stories={gridStories} onOpen={openStory} highlightedId={highlightedStoryId} />
-          )}
-        </>
+        ) : (
+          <ArchiveGrid stories={gridStories} onOpen={openStory} highlightedId={highlightedStoryId} />
+        ))}
+      </div>
+      {index && (
+        <GridConsole stories={stories} decade={decade} theme={theme} onDecade={(d) => update({ decade: d })}>
+          <ThemeChips themes={themes} active={theme} onChange={(t) => update({ theme: t })} total={total} size="sm" scroll />
+        </GridConsole>
       )}
     </div>
   );

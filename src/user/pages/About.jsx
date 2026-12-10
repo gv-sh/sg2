@@ -2,17 +2,15 @@
 import React from 'react';
 import { Clover } from 'lucide-react';
 import { MessageCircleQuestion } from 'lucide-react';
+import PageHeader from '../../shared/components/user/layout/PageHeader.jsx';
 
 
 const About = () => {
   return (
 
-    <div className="relative max-w-3xl mx-auto py-12 px-4">
-      <h1 className="relative text-4xl font-semibold mt-14 mb-6 flex items-center gap-3 text-primary">
-        {/* <BookOpen className="h-6 w-6 text-primary" /> */}
-        About
-      </h1>
-
+    <>
+    <PageHeader title="About" line="Futures of Hope" inset />
+    <div className="relative max-w-3xl mx-auto pb-12 pt-4 px-4">
       <div className="relative prose prose-sm prose-zinc dark:prose-invert columns-1 gap-10 pb-6">
         <p className="relative text-muted-foreground text-xl mt-10 mb-4 ">
           <strong className="text-accent text-2xl">Futures of Hope</strong> speaks of the many possibilities that lie ahead,
@@ -129,6 +127,7 @@ const About = () => {
 
 
     </div>
+    </>
   );
 };
 

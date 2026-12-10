@@ -51,7 +51,16 @@ const useShake = (onShake, active) => {
     }
   }, []);
 
-  return ask;
+  // iPhone: the first tap anywhere on the page asks for motion, so a shake works after it
+  const needsAsk = typeof window !== 'undefined' && window.DeviceMotionEvent && typeof window.DeviceMotionEvent.requestPermission === 'function';
+  useEffect(() => {
+    if (!needsAsk || granted || !active) return undefined;
+    const once = () => { ask(); };
+    document.addEventListener('touchend', once, { once: true });
+    return () => document.removeEventListener('touchend', once);
+  }, [needsAsk, granted, active, ask]);
+
+  return { ask, granted, needsAsk };
 };
 
 const ShakeToLand = ({ startNow = false, onCount }) => {
@@ -110,7 +119,7 @@ const ShakeToLand = ({ startNow = false, onCount }) => {
     timers.current.push(setTimeout(() => setPhase('landed'), TRAVEL_MS + 150));
   }, [stories, story]);
 
-  const askMotion = useShake(land, phase !== 'travel');
+  const { ask: askMotion, granted: motionOn, needsAsk } = useShake(land, phase !== 'travel');
 
   // Arrived from "Land in a future" on another page
   const started = useRef(false);
@@ -152,7 +161,11 @@ const ShakeToLand = ({ startNow = false, onCount }) => {
           <span className="text-xl opacity-50">)</span>
         </div>
         <span className="text-[15px] leading-snug text-foreground/70">
-          Shake your phone to land<br />in a random future
+          {needsAsk && !motionOn ? (
+            <>Tap here, then shake your phone<br />to land in a random future</>
+          ) : (
+            <>Shake your phone to land<br />in a random future</>
+          )}
         </span>
       </div>
 

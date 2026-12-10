@@ -19,6 +19,7 @@ import QRCode from 'qrcode';
 import { fetchStoryById, regenerateStoryImage, fetchAllParameters } from '#user/services/api.js';
 import { PixelField, DevelopImage, prefersReducedMotion, NEUTRAL_PALETTE } from './HeroEffects.jsx';
 import { shapeStory, renderStoryText } from './storyText.jsx';
+import StoryChoices from './StoryChoices.jsx';
 
 // Format date helper function (moved outside component for reuse in PDF generation)
 const formatDate = (dateString) => {
@@ -68,6 +69,7 @@ const getInstagramPostUrl = (postId) => {
 
 const StoryViewer = ({
   story,
+  onBackToLibrary,
   onRegenerateStory,
   onCreateNew,
   loading,
@@ -383,6 +385,11 @@ const StoryViewer = ({
     return [...new Set(chips)].slice(0, 6);
   })();
 
+  // Whether the story has any building blocks to list under it
+  const hasChoices = Object.values(liveStory?.parameterValues || {}).some(
+    (group) => group && typeof group === 'object' && Object.keys(group).length > 0
+  );
+
   const scene = liveStory?.metadata?.scene;
   const palette = Array.isArray(liveStory?.metadata?.palette) ? liveStory.metadata.palette : null;
   const storyBlocks = shapeStory(contentParagraphs.filter(p => !p.includes('**Title:')));
@@ -511,7 +518,14 @@ const StoryViewer = ({
             <>
               {archiveNumber && (
                 <span className="text-xs md:text-sm uppercase tracking-[0.18em] text-foreground/80">
-                  Story #{archiveNumber} in the Archive
+                  Story #{archiveNumber} in{' '}
+                  <a
+                    href="/library"
+                    onClick={(e) => { if (onBackToLibrary) { e.preventDefault(); onBackToLibrary(); } }}
+                    className="text-foreground underline decoration-primary decoration-2 underline-offset-4 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    the Archive
+                  </a>
                 </span>
               )}
               <div className="flex flex-wrap items-baseline gap-x-7 gap-y-2">
@@ -592,9 +606,14 @@ const StoryViewer = ({
         })}
       </main>
 
+      {/* The year and every building block behind the story, with what each means */}
+      {!isDraft && hasChoices && (
+        <StoryChoices parameterValues={liveStory?.parameterValues} year={liveStory?.year} paramDefs={paramDefs} />
+      )}
+
       {/* Take it home and actions (once the story exists) */}
       {!isDraft && (
-      <section className="w-full max-w-[1200px] mx-auto mt-16 px-6 pt-10 border-t flex flex-col md:flex-row gap-8 md:items-center md:justify-between">
+      <section className={`w-full max-w-[1200px] mx-auto px-6 pt-10 flex ${hasChoices ? 'mt-0' : 'mt-16 border-t'} flex-col md:flex-row gap-8 md:items-center md:justify-between`}>
         <div className="flex items-center gap-6">
           {storyQr ? (
             <img src={storyQr} alt="QR code to open this story on your phone" className="w-28 h-28 md:w-32 md:h-32 rounded-lg bg-white p-2" />

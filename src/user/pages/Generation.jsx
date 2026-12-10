@@ -48,9 +48,8 @@ const StoryView = ({
   slimHeader = false
 }) => (
   <>
-    {slimHeader ? (
-      <StoryPageHeader story={activeStory} onBack={handleBackToLibrary} />
-    ) : (
+    {/* A saved story has no band above it: "the Archive" in its title area links back */}
+    {!slimHeader && (
       <GenerationControls
         activeStory={activeStory}
         generatedContent={generatedContent}

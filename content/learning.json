@@ -1003,6 +1003,138 @@
         "Dystopian",
         "Utopian"
       ]
+    },
+    "legal-corruption": {
+      "relabel": {
+        "from": [
+          "Rampant",
+          "Nonexistent"
+        ],
+        "to": [
+          "Widespread",
+          "Rare"
+        ]
+      }
+    },
+    "legal-freedom-of-speech": {
+      "relabel": {
+        "from": [
+          "Suppressed",
+          "Absolute"
+        ],
+        "to": [
+          "Silenced",
+          "Free"
+        ]
+      }
+    },
+    "legal-sovereignty": {
+      "relabel": {
+        "from": [
+          "Territorial",
+          "Borderless"
+        ],
+        "to": [
+          "Guarded",
+          "Open"
+        ]
+      }
+    },
+    "legal-surveillance": {
+      "relabel": {
+        "from": [
+          "Privacy",
+          "Omnipresent"
+        ],
+        "to": [
+          "Private",
+          "Watched"
+        ]
+      }
+    },
+    "legal-transparency": {
+      "relabel": {
+        "from": [
+          "Opaque",
+          "Omniscient"
+        ],
+        "to": [
+          "Secretive",
+          "Open"
+        ]
+      }
+    },
+    "society-educational-content": {
+      "relabel": {
+        "from": [
+          "Indoctrination",
+          "Enlightenment"
+        ],
+        "to": [
+          "One-sided",
+          "Open-minded"
+        ]
+      }
+    },
+    "society-gender-roles": {
+      "relabel": {
+        "from": [
+          "Flexible",
+          "Enforced"
+        ],
+        "to": [
+          "Flexible",
+          "Strict"
+        ]
+      }
+    },
+    "society-mental-health": {
+      "relabel": {
+        "from": [
+          "Taboo",
+          "Embraced"
+        ],
+        "to": [
+          "Hidden",
+          "Supported"
+        ]
+      }
+    },
+    "society-social-classes": {
+      "relabel": {
+        "from": [
+          "Minimal",
+          "Extremely Classified"
+        ],
+        "to": [
+          "Blurred",
+          "Rigid"
+        ]
+      }
+    },
+    "technology-post-scarcity": {
+      "relabel": {
+        "from": [
+          "Survival",
+          "Abundance"
+        ],
+        "to": [
+          "Scarce",
+          "Plentiful"
+        ]
+      }
+    },
+    "technology-transportation": {
+      "relabel": {
+        "from": [
+          "Slow",
+          "Instantaneous"
+        ],
+        "to": [
+          "Slow",
+          "Fast"
+        ]
+      }
     }
   }
 }

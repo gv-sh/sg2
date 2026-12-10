@@ -378,27 +378,8 @@ const CreateStory = ({ selectedParameters, setSelectedParameters, onNavigateToGe
             )}
           </div>
 
-          {/* Your world so far, how it's told, and Generate */}
+          {/* How it's told, and Generate */}
           <div className="sticky bottom-0 mt-3 flex shrink-0 flex-col gap-3.5 rounded-[14px] border bg-card px-5 py-4">
-            <div className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Your world so far</div>
-            <div className={`text-[17px] font-medium leading-[1.55] lg:text-[19px] ${toldOpen ? 'line-clamp-2' : 'line-clamp-4 min-h-[3.1em] md:min-h-[6.2em]'}`}>
-              {world.length ? (
-                <>
-                  <span className="text-foreground">In {year}: </span>
-                  {world.map((p, i) => (
-                    <span key={p.id}>
-                      <span className="text-muted-foreground">{p.name}</span>{' '}
-                      <span className="text-foreground">{valueWord(p)}</span>
-                      {i < world.length - 1 && <span className="text-muted-foreground"> · </span>}
-                    </span>
-                  ))}
-                </>
-              ) : (
-                <span className="text-muted-foreground">Pick a few building blocks and your world will take shape here.</span>
-              )}
-            </div>
-            <div className="h-px bg-border" />
-
             {toldOpen && telling.length > 0 && (
               <>
                 <div className="flex flex-col gap-3.5">

@@ -12,6 +12,7 @@
  *     options: { "<option label>": { meaning, today } } // radio and dropdown blocks
  *     words: [ { label, meaning } ], todayAt            // sliders: words spread evenly from min to max
  *     ends: [ "min label", "max label" ]                 // the slider's end labels the words were written for
+ *     relabel: { from: [min, max], to: [min, max] }      // sliders without words: clearer end labels, same direction
  *   } }
  *
  * Only what the file mentions changes. Option labels and ids are never renamed, so
@@ -134,6 +135,27 @@ async function main() {
         cfg.minLabel = words[0].label;
         cfg.maxLabel = words[words.length - 1].label;
         if (block.todayAt !== undefined && block.todayAt !== null) cfg.today = block.todayAt; else delete cfg.today;
+        update.parameter_config = cfg;
+      }
+
+      if (block.relabel && !block.words) {
+        // Clearer end labels for a slider without words. Only renames when the slider
+        // still has the old labels (or already has the new ones), so a slider whose
+        // ends were changed some other way is left alone.
+        if (param.type !== 'range') throw new Error(`has relabel but is a ${param.type}, not a slider`);
+        const { from, to } = block.relabel;
+        if (!Array.isArray(from) || !Array.isArray(to) || from.length !== 2 || to.length !== 2) {
+          throw new Error('relabel needs from: [min, max] and to: [min, max]');
+        }
+        const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+        const cfg = { ...(param.parameter_config || {}) };
+        const isOld = same(cfg.minLabel, from[0]) && same(cfg.maxLabel, from[1]);
+        const isNew = same(cfg.minLabel, to[0]) && same(cfg.maxLabel, to[1]);
+        if (!isOld && !isNew) {
+          throw new Error(`relabel: the slider runs "${cfg.minLabel}" to "${cfg.maxLabel}", not "${from[0]}" to "${from[1]}"; skipped`);
+        }
+        cfg.minLabel = to[0];
+        cfg.maxLabel = to[1];
         update.parameter_config = cfg;
       }
 

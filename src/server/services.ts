@@ -71,14 +71,19 @@ export function tidyTitle(raw: string): string {
   return t;
 }
 
-/** Words along a slider, from parameter_config.labels; falls back to the two end labels */
+/** Words along a slider, from parameter_config.labels; otherwise five steps made from the two end labels */
 export function sliderWords(cfg: any): { label: string; meaning?: string }[] {
   if (cfg && Array.isArray(cfg.labels) && cfg.labels.length >= 2) {
     return cfg.labels
       .map((l: any) => (typeof l === 'string' ? { label: l } : l))
       .filter((l: any) => l && l.label);
   }
-  if (cfg && cfg.minLabel && cfg.maxLabel) return [{ label: cfg.minLabel }, { label: cfg.maxLabel }];
+  if (cfg && cfg.minLabel && cfg.maxLabel) {
+    // No written words: five steps made from the two end labels (the page shows the same)
+    const lo = String(cfg.minLabel).trim().toLowerCase();
+    const hi = String(cfg.maxLabel).trim().toLowerCase();
+    return [`very ${lo}`, `somewhat ${lo}`, `in between ${lo} and ${hi}`, `somewhat ${hi}`, `very ${hi}`].map((label) => ({ label }));
+  }
   return [];
 }
 

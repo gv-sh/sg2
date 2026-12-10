@@ -42,12 +42,21 @@ export const configOf = (param) => param.parameter_config || {};
 /** The value stored for an option. Stories have always held the label, so keep that. */
 export const optionValue = (option) => option.label || option.id;
 
-/** The words along a slider (at least two), or none */
+/** Five steps made from a slider's two end labels, for sliders without written words */
+export const builtWords = (minLabel, maxLabel) => {
+  const lo = String(minLabel).trim().toLowerCase();
+  const hi = String(maxLabel).trim().toLowerCase();
+  return [`very ${lo}`, `somewhat ${lo}`, 'in between', `somewhat ${hi}`, `very ${hi}`].map((label) => ({ label, built: true }));
+};
+
+/** The words along a slider (at least two), or none. Written words win; otherwise
+ *  five steps are made from the two end labels, so a number is never shown. */
 export const sliderWords = (param) => {
   const cfg = configOf(param);
   if (Array.isArray(cfg.labels) && cfg.labels.length >= 2) {
     return cfg.labels.map((l) => (typeof l === 'string' ? { label: l } : l)).filter((l) => l && l.label);
   }
+  if (cfg.minLabel && cfg.maxLabel) return builtWords(cfg.minLabel, cfg.maxLabel);
   return [];
 };
 
@@ -116,7 +125,7 @@ export const randomValue = (param) => {
   }
 };
 
-/** A short word for the chosen value, for the "your world so far" line */
+/** A short word for the chosen value, shown on the folded card */
 export const valueWord = (param) => {
   const v = param.value;
   if (v === null || v === undefined || v === '') return '';
@@ -124,19 +133,6 @@ export const valueWord = (param) => {
     const words = sliderWords(param);
     const i = nearestWord(param, v);
     if (i >= 0) return words[i].label;
-    // No words yet: describe the value by its two end labels instead of a number
-    const cfg = configOf(param);
-    if (cfg.minLabel && cfg.maxLabel) {
-      const { min, max } = rangeOf(param);
-      const t = max === min ? 0.5 : (Number(v) - min) / (max - min);
-      const lo = String(cfg.minLabel).toLowerCase();
-      const hi = String(cfg.maxLabel).toLowerCase();
-      if (t < 0.2) return lo;
-      if (t < 0.4) return `fairly ${lo}`;
-      if (t <= 0.6) return `between ${lo} and ${hi}`;
-      if (t <= 0.8) return `fairly ${hi}`;
-      return hi;
-    }
     return String(v);
   }
   if (param.type === 'boolean') {

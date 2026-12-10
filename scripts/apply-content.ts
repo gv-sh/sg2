@@ -46,6 +46,29 @@ async function main() {
 
   let changed = 0;
   const problems: string[] = [];
+  const notes: string[] = [];
+
+  // Ids can differ between databases (the live one was set up from an older import),
+  // so a block that isn't found by id is looked up by its layer and name instead:
+  // "narrative-style-point-of-view" finds "Point of View" in the narrative-style layer.
+  const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+  const allParams: any[] = await dataService.getParameters();
+  const categoryIds = (await dataService.getCategories()).map((c: any) => c.id).sort((a: string, b: string) => b.length - a.length);
+  const findBlock = async (key: string): Promise<any> => {
+    try {
+      return await dataService.getParameterById(key);
+    } catch {
+      const cat = categoryIds.find((c: string) => key.startsWith(`${c}-`));
+      const rest = cat ? key.slice(cat.length + 1) : key;
+      const matches = allParams.filter((p) => (!cat || p.category_id === cat) && slug(p.name) === rest);
+      if (matches.length === 1) {
+        notes.push(`${key} → ${matches[0].id}`);
+        return matches[0];
+      }
+      const near = allParams.filter((p) => (!cat || p.category_id === cat) && (slug(p.name).includes(rest) || rest.includes(slug(p.name))));
+      throw new Error(`not found${near.length ? `; close: ${near.map((p) => `${p.id} (${p.name})`).join(', ')}` : ''}`);
+    }
+  };
 
   // Layers: one-line summaries
   for (const [id, summary] of Object.entries<string>(content.layers || {})) {
@@ -62,7 +85,7 @@ async function main() {
   // Building blocks
   for (const [id, block] of Object.entries<any>(content.blocks || {})) {
     try {
-      const param: any = await dataService.getParameterById(id);
+      const param: any = await findBlock(id);
       const update: any = {};
       if (block.question !== undefined) update.question = block.question;
       if (block.today !== undefined) update.today = block.today;
@@ -99,7 +122,7 @@ async function main() {
       }
 
       const checked = parameterUpdateSchema.parse(update);
-      if (!dryRun) await dataService.updateParameter(id, checked as any);
+      if (!dryRun) await dataService.updateParameter(param.id, checked as any);
       changed++;
     } catch (e: any) {
       problems.push(`block ${id}: ${e.message}`);
@@ -107,6 +130,10 @@ async function main() {
   }
 
   console.log(`${dryRun ? 'Would update' : 'Updated'} ${changed} layers and building blocks.`);
+  if (notes.length) {
+    console.log(`\nMatched by name, since the ids differ in this database:`);
+    notes.forEach((n) => console.log(`  - ${n}`));
+  }
   if (problems.length) {
     console.log(`\n${problems.length} to look at:`);
     problems.forEach((p) => console.log(`  - ${p}`));

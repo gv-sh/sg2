@@ -206,23 +206,28 @@ const HoldToTravel = ({ children, startNow = false, onCount }) => {
           )}
 
           {phase === 'landed' && story && (
-            <div className="relative flex h-full flex-col">
+            <div className="relative flex h-full flex-col overflow-y-auto overscroll-contain">
+              {imageReady && (
+                <img src={originalOf(story)} alt="" aria-hidden="true" className="fixed inset-0 h-full w-full scale-125 object-cover blur-2xl brightness-75 saturate-150" />
+              )}
+              <div
+                className="fixed inset-0 pointer-events-none"
+                style={{ background: 'linear-gradient(to bottom, hsl(var(--background) / 0.2) 0%, hsl(var(--background) / 0) 30%, hsl(var(--background) / 0.8) 55%, hsl(var(--background)) 85%)' }}
+              />
               <button
                 type="button"
                 onClick={close}
-                className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white"
+                className="fixed right-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white"
+                style={{ top: 'calc(env(safe-area-inset-top) + 12px)' }}
                 aria-label="Close"
               >
                 <X className="h-5 w-5" />
               </button>
-              {imageReady && (
-                <img src={originalOf(story)} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-125 object-cover blur-2xl brightness-75 saturate-150" />
-              )}
+              {/* Sizes follow the visible height, so it fits between the browser's own bars */}
               <div
-                className="absolute inset-0 pointer-events-none"
-                style={{ background: 'linear-gradient(to bottom, hsl(var(--background) / 0.2) 0%, hsl(var(--background) / 0) 30%, hsl(var(--background) / 0.8) 60%, hsl(var(--background)) 100%)' }}
-              />
-              <div className="relative mx-4 mt-16 aspect-[3/2] overflow-hidden rounded-xl bg-muted shadow-2xl">
+                className="relative mx-4 aspect-[3/2] shrink-0 overflow-hidden rounded-xl bg-muted shadow-2xl"
+                style={{ marginTop: 'calc(env(safe-area-inset-top) + 64px)' }}
+              >
                 {story.palette && !imageReady && (
                   <PixelField palette={story.palette} className="absolute inset-0 h-full w-full" cellSize={30} />
                 )}
@@ -233,30 +238,28 @@ const HoldToTravel = ({ children, startNow = false, onCount }) => {
                   draggable={false}
                 />
               </div>
-              <div className="relative flex flex-col gap-2 px-5 pt-7">
-                <span className="text-xs uppercase tracking-[0.18em] text-foreground/80">You landed in</span>
-                <span className="text-[60px] font-extrabold leading-[0.95] tracking-tight text-primary">{story.year}</span>
-                <span className="text-[30px] font-extrabold leading-[1.08] tracking-tight">{story.title}</span>
+              <div className="relative flex flex-col px-5" style={{ paddingTop: 'clamp(16px, 3.5dvh, 28px)' }}>
+                <span className="text-[11px] uppercase tracking-[0.18em] text-foreground/75">You landed in</span>
+                <span className="mt-1 font-extrabold leading-[0.95] tracking-tight text-primary" style={{ fontSize: 'clamp(40px, 7.5dvh, 60px)' }}>{story.year}</span>
+                <span className="mt-1.5 font-extrabold leading-[1.1] tracking-tight" style={{ fontSize: 'clamp(22px, 3.8dvh, 30px)' }}>{story.title}</span>
                 {(story.synopsis || story.quote) && (
-                  <>
-                    {story.synopsis && (
-                      <span className="mt-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">What happens</span>
-                    )}
-                    <span className={`text-[16px] leading-normal text-foreground/85 line-clamp-4 ${story.synopsis ? '' : 'mt-2'}`}>
-                      {story.synopsis || story.quote}
-                    </span>
-                  </>
+                  <span className="mt-3 text-[15px] leading-[1.55] text-foreground/80 line-clamp-4">
+                    {story.synopsis || story.quote}
+                  </span>
                 )}
               </div>
-              <div className="relative mt-auto flex flex-col gap-3 px-5 pb-10">
+              <div
+                className="relative mt-auto flex items-center justify-between gap-4 px-5"
+                style={{ paddingTop: 'clamp(20px, 4dvh, 36px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)' }}
+              >
                 <button
                   type="button"
                   onClick={() => navigate(`/story?id=${story.id}`)}
-                  className="flex h-[54px] items-center justify-center gap-2 rounded-[10px] bg-primary text-[17px] font-semibold text-primary-foreground"
+                  className="flex h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-5 text-[15px] font-semibold text-primary-foreground"
                 >
                   Read this story <ArrowRight className="h-4 w-4" />
                 </button>
-                <span className="text-center text-sm text-muted-foreground">Press and hold to spin again</span>
+                <span className="text-right text-[13px] leading-snug text-muted-foreground">Hold anywhere<br />to spin again</span>
               </div>
             </div>
           )}

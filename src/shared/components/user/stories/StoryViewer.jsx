@@ -16,7 +16,7 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import ReactDOM from 'react-dom/client';
 import QRCode from 'qrcode';
-import { fetchStoryById, regenerateStoryImage } from '#user/services/api.js';
+import { fetchStoryById, regenerateStoryImage, fetchAllParameters } from '#user/services/api.js';
 import { PixelField, DevelopImage, prefersReducedMotion, NEUTRAL_PALETTE } from './HeroEffects.jsx';
 import { shapeStory, renderStoryText } from './storyText.jsx';
 
@@ -186,6 +186,20 @@ const StoryViewer = ({
   // The image may still be painting when the story opens (scene-first flow).
   // Keep a live copy of the story and check back until the image is attached.
   const [liveStory, setLiveStory] = useState(story);
+  // Building blocks by id, so tags show an option's name even when a story stored its id
+  const [paramDefs, setParamDefs] = useState({});
+  useEffect(() => {
+    let live = true;
+    fetchAllParameters()
+      .then((res) => {
+        if (!live) return;
+        const map = {};
+        (res?.data || []).forEach((p) => { map[p.id] = p; });
+        setParamDefs(map);
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
   const [imageWaitExpired, setImageWaitExpired] = useState(false);
   const [retryingImage, setRetryingImage] = useState(false);
   const [loadedImageSrc, setLoadedImageSrc] = useState(null);
@@ -357,8 +371,13 @@ const StoryViewer = ({
     Object.values(liveStory?.parameterValues || {}).forEach(group => {
       if (!group || typeof group !== 'object') return;
       Object.entries(group).forEach(([key, value]) => {
-        if (typeof value === 'string' && value.trim()) chips.push(value.trim());
-        else if (key && key !== 'undefined') chips.push(humanizeId(key));
+        const def = paramDefs[key];
+        if (typeof value === 'string' && value.trim()) {
+          // Some stories hold the option's id (like ca02-eco-11-val01); show its name
+          const opts = Array.isArray(def?.parameter_values) ? def.parameter_values : [];
+          const match = opts.find((o) => o && (o.id === value || o.label === value));
+          chips.push(match?.label || value.trim());
+        } else if (key && key !== 'undefined') chips.push(def?.name || humanizeId(key));
       });
     });
     return [...new Set(chips)].slice(0, 6);

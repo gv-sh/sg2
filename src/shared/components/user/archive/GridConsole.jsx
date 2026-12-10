@@ -48,8 +48,11 @@ const GridConsole = ({ stories, decade, onDecade, theme, dark, header, children 
           onPointerEnter={() => setSmall(false)}
           onPointerDown={() => setSmall(false)}
           onFocusCapture={() => setSmall(false)}
-          className="pointer-events-auto border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60"
+          className="pointer-events-auto relative isolate"
         >
+          {/* The glass sits on its own layer: a blur on the bar itself would stop the
+              decade list inside it from blurring the cards underneath */}
+          <div className="absolute inset-0 -z-10 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60" aria-hidden="true" />
           {header && <div className={tuck} aria-hidden={small}>{header}</div>}
           <div className="flex flex-col gap-2 px-5 py-3 md:flex-row md:items-center md:gap-6 md:px-8">
             <div className={`min-w-0 md:flex-1 ${small ? 'max-h-0 overflow-hidden opacity-0 md:max-h-none md:overflow-visible md:opacity-100' : ''} transition-opacity duration-300`}>

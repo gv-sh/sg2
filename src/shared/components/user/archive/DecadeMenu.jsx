@@ -138,7 +138,7 @@ const DecadeMenu = ({ stories, value, onChange, theme = 'all', dark = true }) =>
           aria-label="Decade"
           aria-activedescendant={`${listId}-${active}`}
           onKeyDown={onListKey}
-          className="absolute right-0 top-[calc(100%+8px)] z-50 max-h-[min(640px,calc(100svh-220px))] w-[min(600px,calc(100vw-40px))] overflow-y-auto rounded-xl border border-border bg-card py-1.5 text-card-foreground shadow-[0_30px_80px_rgba(0,0,0,0.45)] focus:outline-none"
+          className="absolute right-0 top-[calc(100%+8px)] z-50 max-h-[min(640px,calc(100svh-220px))] w-[min(600px,calc(100vw-40px))] overflow-y-auto rounded-xl border border-border bg-background/90 py-1.5 text-foreground shadow-[0_30px_80px_rgba(0,0,0,0.45)] backdrop-blur-xl supports-[backdrop-filter]:bg-background/70 focus:outline-none"
         >
           {options.map((o, i) => {
             const selected = i === current;

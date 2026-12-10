@@ -19,7 +19,8 @@ const MainLayout = ({ children, onShowTour, className }) => {
     <div className={cn("min-h-screen bg-background text-foreground flex flex-col", className)}>
       <Header onShowTour={onShowTour} />
       
-      <main className={cn("flex-1 pt-0 md:pt-14 w-full", useDynamicHeight ? "" : "px-6", libraryPadding)}>
+      {/* A story runs edge to edge on a phone; other pages keep their side margins */}
+      <main className={cn("flex-1 pt-0 md:pt-14 w-full", useDynamicHeight ? "" : location.pathname === '/story' ? "px-0 md:px-6" : "px-6", libraryPadding)}>
         <div className={useDynamicHeight 
           ? "min-h-screen md:min-h-[calc(100vh-5rem-4rem)]" 
           : "h-screen md:h-[calc(100vh-3.5rem-2.5rem)] bg-background"}>

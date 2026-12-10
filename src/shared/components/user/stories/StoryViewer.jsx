@@ -9,7 +9,9 @@ import {
   PlusCircle,
   Printer,
   Instagram,
-  ExternalLink
+  ExternalLink,
+  Maximize2,
+  X as CloseIcon,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import jsPDF from 'jspdf';
@@ -393,6 +395,19 @@ const StoryViewer = ({
   const scene = liveStory?.metadata?.scene;
   const palette = Array.isArray(liveStory?.metadata?.palette) ? liveStory.metadata.palette : null;
   const storyBlocks = shapeStory(contentParagraphs.filter(p => !p.includes('**Title:')));
+  // Phone: how long the story takes to read, and how many choices made it
+  const readMinutes = Math.max(1, Math.round(storyBlocks.reduce((n, b) => n + String(b.text || '').split(/\s+/).filter(Boolean).length, 0) / 200));
+  const choiceCount = Object.values(liveStory?.parameterValues || {}).reduce(
+    (n, group) => n + (group && typeof group === 'object' ? Object.keys(group).length : 0), 0
+  ) + (liveStory?.year ? 1 : 0);
+  // Phone: the whole picture, full screen
+  const [viewerOpen, setViewerOpen] = useState(false);
+  useEffect(() => {
+    if (!viewerOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setViewerOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [viewerOpen]);
 
   // The image "develops" (blocks to sharp) only when it arrives while the visitor is watching.
   // Stories opened from the Archive just fade in.
@@ -448,8 +463,42 @@ const StoryViewer = ({
 
   return (
     <div className="w-full h-full flex flex-col pb-24" id={'jsx-template'}>
+      {viewerOpen && imageSource && (
+        <div
+          className="fixed inset-0 z-[60] flex flex-col bg-black"
+          role="dialog"
+          aria-modal="true"
+          aria-label="The whole picture"
+          onClick={() => setViewerOpen(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setViewerOpen(false)}
+            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white"
+            aria-label="Close"
+          >
+            <CloseIcon className="h-5 w-5" />
+          </button>
+          <div className="flex flex-1 items-center justify-center">
+            <img src={imageSource} alt={story.title} className="max-h-full w-full object-contain" style={{ touchAction: 'pinch-zoom' }} />
+          </div>
+          <div className="px-5 pb-8 text-center text-[13px] text-white/60">Turn your phone for a bigger view</div>
+        </div>
+      )}
       {/* Hero: the image, with year and title over its lower edge */}
-      <section className="relative w-full shrink-0 aspect-[3/2] max-h-[85vh] min-h-[420px] overflow-hidden rounded-md bg-muted">
+      <section className="relative w-full shrink-0 overflow-hidden bg-muted md:aspect-[3/2] md:max-h-[85vh] md:min-h-[420px] md:rounded-md">
+        {/* Phone: the same image, enlarged and blurred, fills the screen behind the whole picture */}
+        {imageSource && !imagePending && (
+          <img
+            src={imageSource}
+            alt=""
+            aria-hidden="true"
+            className="md:hidden absolute inset-0 h-full w-full scale-125 object-cover blur-2xl brightness-75 saturate-150"
+          />
+        )}
+
+        {/* The picture. On a phone it is shown whole, inset and rounded; on a large screen it fills the hero */}
+        <div className="relative mx-4 mt-4 aspect-[3/2] overflow-hidden rounded-xl bg-muted shadow-2xl md:absolute md:inset-0 md:m-0 md:aspect-auto md:rounded-none md:shadow-none">
         {showPixelField && (
           <PixelField palette={fieldPalette} className="absolute inset-0 w-full h-full" />
         )}
@@ -482,15 +531,15 @@ const StoryViewer = ({
               className="absolute inset-x-0 top-0 h-[50%] pointer-events-none"
               style={{ background: 'linear-gradient(to bottom, rgba(10,10,10,0.78) 0%, rgba(10,10,10,0.45) 50%, rgba(10,10,10,0) 100%)' }}
             />
-            <div className="absolute top-8 md:top-16 left-6 md:left-16 lg:left-28 right-6 md:right-[22%] flex flex-col gap-5" role="status">
-              <span className="self-start flex items-center gap-3 rounded-full bg-black/60 backdrop-blur-sm px-4 py-2 text-sm md:text-base text-primary">
+            <div className="absolute top-3 md:top-16 left-3 md:left-16 lg:left-28 right-3 md:right-[22%] flex flex-col gap-2 md:gap-5" role="status">
+              <span className="self-start flex items-center gap-3 rounded-full bg-black/60 backdrop-blur-sm px-3 py-1.5 md:px-4 md:py-2 text-xs md:text-base text-primary">
                 <span className="h-2 w-2 rounded-full bg-primary animate-pulse" aria-hidden="true" />
                 {scene
                   ? `A glimpse of ${liveStory?.year || 'the future'} is coming into focus…`
                   : 'Imagining the scene…'}
               </span>
               {scene && (
-                <p className="m-0 text-xl md:text-3xl leading-snug italic text-white" style={{ textShadow: '0 2px 18px rgba(0,0,0,0.6)' }}>
+                <p className="m-0 text-sm md:text-3xl leading-snug italic text-white line-clamp-4 md:line-clamp-none" style={{ textShadow: '0 2px 18px rgba(0,0,0,0.6)' }}>
                   {scene}
                 </p>
               )}
@@ -499,7 +548,7 @@ const StoryViewer = ({
         )}
 
         {imageFailed && (
-          <div className="absolute top-6 right-6 flex items-center gap-3 rounded-md bg-background/80 px-4 py-3">
+          <div className="absolute top-3 right-3 md:top-6 md:right-6 flex items-center gap-3 rounded-md bg-background/80 px-3 py-2 md:px-4 md:py-3">
             <span className="text-sm text-muted-foreground">The image couldn't be made.</span>
             <Button variant="outline" size="sm" onClick={handleRetryImage}>
               <RefreshCw className="h-4 w-4 mr-2" />
@@ -508,12 +557,30 @@ const StoryViewer = ({
           </div>
         )}
 
+        {/* Phone: open the picture full screen */}
+        {imageSource && !imagePending && !developing && (
+          <button
+            type="button"
+            onClick={() => setViewerOpen(true)}
+            className="md:hidden absolute right-2.5 bottom-2.5 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white backdrop-blur-sm"
+            aria-label="See the whole picture"
+          >
+            <Maximize2 className="h-4 w-4" />
+          </button>
+        )}
+        </div>
+
+        {/* Phone: fade the blurred copy into the page; large screen: fade the picture behind the title */}
         <div
-          className="absolute inset-x-0 bottom-0 h-[70%] pointer-events-none"
+          className="md:hidden absolute inset-0 pointer-events-none"
+          style={{ background: 'linear-gradient(to bottom, hsl(var(--card) / 0.15) 0%, hsl(var(--card) / 0) 40%, hsl(var(--card) / 0.6) 78%, hsl(var(--card)) 100%)' }}
+        />
+        <div
+          className="hidden md:block absolute inset-x-0 bottom-0 h-[70%] pointer-events-none"
           style={{ background: 'linear-gradient(to top, hsl(var(--card)) 0%, hsl(var(--card) / 0.85) 35%, hsl(var(--card) / 0) 100%)' }}
         />
 
-        <div className="absolute inset-x-0 bottom-0 px-6 md:px-16 lg:px-28 pb-10 md:pb-14 flex flex-col gap-4">
+        <div className="relative md:absolute md:inset-x-0 md:bottom-0 px-5 md:px-16 lg:px-28 pt-24 pb-8 md:pt-0 md:pb-14 flex flex-col gap-2.5 md:gap-4">
           {liveStory?.title ? (
             <>
               {archiveNumber && (
@@ -528,11 +595,11 @@ const StoryViewer = ({
                   </a>
                 </span>
               )}
-              <div className="flex flex-wrap items-baseline gap-x-7 gap-y-2">
+              <div className="flex flex-col md:flex-row md:flex-wrap md:items-baseline gap-x-7 gap-y-1 md:gap-y-2">
                 {liveStory?.year && (
-                  <span className="text-6xl md:text-8xl font-extrabold leading-none text-primary">{liveStory.year}</span>
+                  <span className="text-[64px] md:text-8xl font-extrabold leading-[0.95] tracking-tight text-primary">{liveStory.year}</span>
                 )}
-                <h1 className="m-0 text-4xl md:text-6xl font-extrabold leading-tight tracking-tight">{liveStory.title}</h1>
+                <h1 className="m-0 text-[34px] md:text-6xl font-extrabold leading-[1.08] md:leading-tight tracking-tight">{liveStory.title}</h1>
               </div>
             </>
           ) : (
@@ -543,8 +610,13 @@ const StoryViewer = ({
               </span>
             </>
           )}
+          {liveStory?.title && readMinutes > 0 && (
+            <span className="md:hidden mt-1 text-[13px] text-foreground/60">
+              {readMinutes} min read{choiceCount > 0 ? ` · ${choiceCount} choices` : ''}
+            </span>
+          )}
           {choiceChips.length > 0 && (
-            <div className="flex flex-wrap gap-2">
+            <div className="hidden md:flex flex-wrap gap-2">
               {choiceChips.map(chip => (
                 <span key={chip} className="rounded-full border border-border bg-background/40 px-3 py-1 text-sm text-foreground/80">
                   {chip}
@@ -556,7 +628,7 @@ const StoryViewer = ({
       </section>
 
       {/* The story: opening, pull quote, break mark, closing line */}
-      <main className="w-full max-w-[760px] mx-auto px-6 md:px-0 pt-14 text-lg leading-8 text-foreground/80">
+      <main className="w-full max-w-[760px] mx-auto px-5 md:px-0 pt-4 md:pt-14 text-[18px] leading-[1.7] md:text-lg md:leading-8 text-foreground/80">
         {storyBlocks.length === 0 && isDraft && (
           <div className="flex flex-col gap-4" aria-live="polite">
             <span className="text-sm text-muted-foreground">{scene ? 'Writing the story…' : 'The story will appear here'}</span>
@@ -569,16 +641,16 @@ const StoryViewer = ({
           const key = `${block.type}-${index}`;
           if (block.type === 'lead') {
             return (
-              <p key={key} className="!mt-0 border-l-4 border-primary pl-7 text-xl md:text-2xl leading-relaxed text-foreground">
+              <p key={key} className="!mt-0 border-l-4 border-primary pl-5 md:pl-7 text-[21px] md:text-2xl leading-normal md:leading-relaxed text-foreground">
                 {renderStoryText(block.text, key)}
               </p>
             );
           }
           if (block.type === 'pull') {
             return (
-              <figure key={key} className="my-16 md:-mx-24 flex flex-col items-center gap-4 text-center">
-                <span className="text-6xl leading-[0.5] font-extrabold text-primary" aria-hidden="true">“</span>
-                <blockquote className="m-0 border-0 p-0 not-italic text-3xl md:text-4xl leading-tight font-semibold tracking-tight text-foreground">
+              <figure key={key} className="my-10 md:my-16 md:-mx-24 flex flex-col md:items-center gap-4 border-l-[3px] border-primary pl-4 md:border-0 md:pl-0 md:text-center">
+                <span className="hidden md:block text-6xl leading-[0.5] font-extrabold text-primary" aria-hidden="true">“</span>
+                <blockquote className="m-0 border-0 p-0 not-italic text-2xl md:text-4xl leading-snug md:leading-tight font-bold md:font-semibold tracking-tight text-foreground">
                   {block.text}
                 </blockquote>
               </figure>
@@ -586,7 +658,7 @@ const StoryViewer = ({
           }
           if (block.type === 'break') {
             return (
-              <div key={key} className="my-14 flex justify-center gap-3" aria-hidden="true">
+              <div key={key} className="my-10 md:my-14 flex justify-center gap-3" aria-hidden="true">
                 <span className="h-2 w-2 rounded-full bg-primary" />
                 <span className="h-2 w-2 rounded-full bg-primary" />
                 <span className="h-2 w-2 rounded-full bg-primary" />
@@ -595,7 +667,7 @@ const StoryViewer = ({
           }
           if (block.type === 'closing') {
             return (
-              <p key={key} className="!mt-14 text-2xl leading-normal font-medium text-foreground">
+              <p key={key} className="!mt-10 md:!mt-14 text-[22px] md:text-2xl leading-snug md:leading-normal font-semibold md:font-medium text-foreground">
                 {renderStoryText(block.text, key)}
               </p>
             );
@@ -613,8 +685,13 @@ const StoryViewer = ({
 
       {/* Take it home and actions (once the story exists) */}
       {!isDraft && (
-      <section className={`w-full max-w-[1200px] mx-auto px-6 pt-10 flex ${hasChoices ? 'mt-0' : 'mt-16 border-t'} flex-col md:flex-row gap-8 md:items-center md:justify-between`}>
-        <div className="flex items-center gap-6">
+      <section className={`w-full max-w-[1200px] mx-auto px-5 md:px-6 pt-10 flex ${hasChoices ? 'mt-0' : 'mt-16 border-t'} flex-col md:flex-row gap-5 md:gap-8 md:items-center md:justify-between`}>
+        {/* Phone: no QR code to scan, the reader is already on a phone */}
+        <div className="md:hidden flex flex-col gap-1">
+          <span className="text-2xl font-semibold">Take this story with you</span>
+          <span className="text-[15px] text-muted-foreground">Save it to read again, or print it.</span>
+        </div>
+        <div className="hidden md:flex items-center gap-6">
           {storyQr ? (
             <img src={storyQr} alt="QR code to open this story on your phone" className="w-28 h-28 md:w-32 md:h-32 rounded-lg bg-white p-2" />
           ) : (
@@ -625,7 +702,7 @@ const StoryViewer = ({
             <span className="text-muted-foreground">Scan with your phone to read it again or share it</span>
           </div>
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="grid grid-cols-2 gap-3 md:flex md:flex-wrap">
           <Button
             variant="outline"
             onClick={handlePrint}
@@ -647,7 +724,7 @@ const StoryViewer = ({
             <Download className="h-4 w-4 mr-2" />
             Download
           </Button>
-          <Button onClick={onCreateNew} className="h-14 px-6 text-base">
+          <Button onClick={onCreateNew} className="col-span-2 h-14 px-6 text-base">
             <PlusCircle className="h-4 w-4 mr-2" />
             Imagine another future
           </Button>

@@ -1,6 +1,7 @@
 // The grid's console, fixed at the top under the menu: the title row, then one row
 // with the theme pills and the decade picker. Scrolling down tucks the title away
 // (and on phones the pills too); scrolling up, hovering or tapping brings it back.
+// It is frosted glass like the menu above it, with a clean edge.
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import DecadeMenu from './DecadeMenu.jsx';
 
@@ -31,7 +32,7 @@ const GridConsole = ({ stories, decade, onDecade, theme, dark, header, children 
   useLayoutEffect(() => {
     const el = boxRef.current;
     if (!el || small || typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver(() => setSpace((h) => Math.max(h, el.offsetHeight - 16)));
+    const ro = new ResizeObserver(() => setSpace((h) => Math.max(h, el.offsetHeight + 16)));
     ro.observe(el);
     return () => ro.disconnect();
   }, [small]);
@@ -47,10 +48,10 @@ const GridConsole = ({ stories, decade, onDecade, theme, dark, header, children 
           onPointerEnter={() => setSmall(false)}
           onPointerDown={() => setSmall(false)}
           onFocusCapture={() => setSmall(false)}
-          className="pointer-events-auto bg-gradient-to-b from-background from-65% via-background/85 via-85% to-transparent pb-5"
+          className="pointer-events-auto border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60"
         >
           {header && <div className={tuck} aria-hidden={small}>{header}</div>}
-          <div className="flex flex-col gap-2 px-5 pt-1 md:flex-row md:items-center md:gap-6 md:px-8">
+          <div className="flex flex-col gap-2 px-5 py-3 md:flex-row md:items-center md:gap-6 md:px-8">
             <div className={`min-w-0 md:flex-1 ${small ? 'max-h-0 overflow-hidden opacity-0 md:max-h-none md:overflow-visible md:opacity-100' : ''} transition-opacity duration-300`}>
               {children}
             </div>

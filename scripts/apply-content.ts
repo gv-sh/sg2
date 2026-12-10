@@ -65,7 +65,10 @@ async function main() {
         notes.push(`${key} → ${matches[0].id}`);
         return matches[0];
       }
-      const near = allParams.filter((p) => (!cat || p.category_id === cat) && (slug(p.name).includes(rest) || rest.includes(slug(p.name))));
+      // Nothing by that name: suggest anything sharing a word with it, in any layer
+      // (compared by the first five letters, so "policy" finds "policies")
+      const stems = rest.split('-').filter((w) => w.length > 3).map((w) => w.slice(0, 5));
+      const near = allParams.filter((p) => stems.some((w) => slug(p.name).includes(w)));
       throw new Error(`not found${near.length ? `; close: ${near.map((p) => `${p.id} (${p.name})`).join(', ')}` : ''}`);
     }
   };

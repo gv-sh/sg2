@@ -10,6 +10,7 @@ import { v4 as uuidv4 } from 'uuid';
 import fs from 'fs';
 import path from 'path';
 import config from './config.js';
+import { writeImageFiles, readOriginal } from './imageStore.js';
 import schema from './schema.js';
 import type {
   DatabaseResult,
@@ -94,6 +95,9 @@ export function nearestWordIndex(value: number, min: number, max: number, count:
   return Math.round(t * (count - 1));
 }
 
+/** True when a story has a picture, stored either way (file or the older blob) */
+export const HAS_IMAGE_SQL = '(image_blob IS NOT NULL OR image_file IS NOT NULL)';
+
 class DataService {
   private db: sqlite3.Database | null = null;
   private dbPath: string;
@@ -157,7 +161,8 @@ class DataService {
     }
     // Counting synopses must not read past each row's image data
     await this.run('CREATE INDEX IF NOT EXISTS idx_content_synopsis ON generated_content(synopsis)');
-    await this.run('CREATE INDEX IF NOT EXISTS idx_content_has_image ON generated_content((image_blob IS NOT NULL))');
+    await this.run('DROP INDEX IF EXISTS idx_content_has_image');
+    await this.run(`CREATE INDEX IF NOT EXISTS idx_content_has_picture ON generated_content(${HAS_IMAGE_SQL})`);
   }
 
   /**
@@ -577,12 +582,23 @@ class DataService {
         JSON.stringify(contentData.metadata || {})
       ]
     );
+    // A picture that came with the story is moved to files straight away
+    if (contentData.image_blob) {
+      try {
+        await writeImageFiles(id, contentData.image_blob as Buffer, contentData.image_format || 'png');
+        await this.run('UPDATE generated_content SET image_file = ?, image_blob = NULL, image_thumbnail = NULL WHERE id = ?', [id, id]);
+      } catch (e) {
+        console.warn(`Could not save the picture for ${id} as files; kept in the database:`, (e as Error).message);
+      }
+    }
     return await this.getGeneratedContentById(id);
   }
 
   async getGeneratedContentById(id: string): Promise<GeneratedContent> {
     const content = await this.get('SELECT * FROM generated_content WHERE id = ?', [id]);
     if (!content) throw boom.notFound(`Content with id ${id} not found`);
+    // Pictures moved to files: give callers (Instagram, PDF, admin) the original as before
+    if (!content.image_blob && content.image_file) content.image_blob = readOriginal(id);
     return {
       ...content,
       prompt_data: JSON.parse(content.prompt_data),
@@ -605,8 +621,10 @@ class DataService {
       created_at: new Date(content.created_at)
     };
 
-    // Add image URLs if we have BLOB data stored
-    if (content.image_blob) {
+    delete (result as any).image_blob;
+    delete (result as any).image_thumbnail;
+    // Add image URLs if the story has a picture (file or blob)
+    if (content.image_blob || content.image_file) {
       result.image_original_url = `/api/images/${id}/original`;
       result.image_thumbnail_url = `/api/images/${id}/thumbnail`;
     }
@@ -627,8 +645,8 @@ class DataService {
         created_at: new Date(item.created_at)
       };
 
-      // Add image URLs if we have BLOB data stored
-      if (item.image_blob) {
+      // Add image URLs if the story has a picture (file or blob)
+      if (item.image_blob || item.image_file) {
         result.image_original_url = `/api/images/${item.id}/original`;
         result.image_thumbnail_url = `/api/images/${item.id}/thumbnail`;
       }
@@ -673,7 +691,7 @@ class DataService {
 
     const rows = await this.query(
       `SELECT id, title, fiction_content, image_format, image_size_bytes, prompt_data, metadata, created_at, synopsis,
-              (image_blob IS NOT NULL) AS has_image
+              ${HAS_IMAGE_SQL} AS has_image
        FROM generated_content ${whereSql}
        ORDER BY created_at ${order}
        LIMIT ? OFFSET ?`,
@@ -709,11 +727,11 @@ class DataService {
 
   async getThumbnailData(id: string): Promise<{ thumbnail: Buffer | null; original: Buffer | null; format: string | null } | null> {
     const row = await this.get(
-      'SELECT image_thumbnail, image_blob, image_format FROM generated_content WHERE id = ?',
+      'SELECT image_thumbnail, image_blob, image_format, image_file FROM generated_content WHERE id = ?',
       [id]
     );
     if (!row) return null;
-    return { thumbnail: row.image_thumbnail || null, original: row.image_blob || null, format: row.image_format || null };
+    return { thumbnail: row.image_thumbnail || null, original: row.image_blob || null, format: row.image_format || null, file: row.image_file || null } as any;
   }
 
   /** Merge keys into a story's metadata JSON (used for imageStatus, scene, etc.). */
@@ -734,19 +752,14 @@ class DataService {
     image: { buffer: Buffer; format: string; thumbnail?: Buffer | null },
     metadataUpdates: Record<string, any> = {}
   ): Promise<void> {
+    // Saved as files; the row only notes that they exist
+    await writeImageFiles(id, image.buffer, image.format || 'png');
     await this.run(
       `UPDATE generated_content
-         SET image_blob = ?, image_format = ?, image_size_bytes = ?,
-             image_thumbnail = ?, thumbnail_size_bytes = ?
+         SET image_file = ?, image_blob = NULL, image_thumbnail = NULL,
+             image_format = ?, image_size_bytes = ?, thumbnail_size_bytes = 0
        WHERE id = ?`,
-      [
-        image.buffer,
-        image.format || 'png',
-        image.buffer.length,
-        image.thumbnail || null,
-        image.thumbnail ? image.thumbnail.length : 0,
-        id
-      ]
+      [id, image.format || 'png', image.buffer.length, id]
     );
     await this.mergeContentMetadata(id, metadataUpdates);
   }
@@ -910,7 +923,7 @@ class DataService {
       id: content.id,
       title: content.title,
       fiction_content: content.fiction_content,
-      image_blob: content.image_blob,
+      image_blob: content.image_blob || (content.image_file ? readOriginal(content.id) : null),
       image_thumbnail: content.image_thumbnail,
       image_format: content.image_format,
       image_size_bytes: content.image_size_bytes,
@@ -1026,7 +1039,7 @@ class DataService {
       id: item.id,
       title: item.title,
       fiction_content: item.fiction_content,
-      image_blob: item.image_blob,
+      image_blob: item.image_blob || (item.image_file ? readOriginal(item.id) : null),
       image_thumbnail: item.image_thumbnail,
       image_format: item.image_format,
       image_size_bytes: item.image_size_bytes,

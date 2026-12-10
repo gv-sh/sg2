@@ -4,7 +4,7 @@
  * quote. Rebuilt only when stories are added, removed or get their image, or
  * after a few minutes, so repeated visits cost one small query.
  */
-import { dataService, tidyTitle } from './services.js';
+import { dataService, tidyTitle, HAS_IMAGE_SQL } from './services.js';
 
 export interface ArchiveTheme {
   id: string;
@@ -19,6 +19,7 @@ export interface ArchiveStory {
   created_at: string;
   has_image: boolean;
   image_thumbnail_url: string | null;
+  image_tile_url: string | null;
   themes: string[];
   quote: string | null;
   synopsis: string | null;
@@ -100,7 +101,7 @@ async function stateKey(): Promise<string> {
   // Kept to cheap queries: each one reads an index, never a row's image data
   const a = await dataService.get('SELECT COUNT(*) AS n, MAX(created_at) AS m FROM generated_content');
   const b = await dataService.get('SELECT COUNT(synopsis) AS s FROM generated_content INDEXED BY idx_content_synopsis');
-  const c = await dataService.get('SELECT SUM(image_blob IS NOT NULL) AS i FROM generated_content INDEXED BY idx_content_has_image');
+  const c = await dataService.get(`SELECT SUM(${HAS_IMAGE_SQL}) AS i FROM generated_content INDEXED BY idx_content_has_picture`);
   return `${a?.n || 0}|${a?.m || ''}|${c?.i || 0}|${b?.s || 0}`;
 }
 
@@ -111,7 +112,7 @@ async function build(key: string): Promise<ArchiveIndex> {
 
   const rows = await dataService.query(
     `SELECT id, title, fiction_content, prompt_data, metadata, created_at, synopsis,
-            (image_blob IS NOT NULL) AS has_image
+            ${HAS_IMAGE_SQL} AS has_image
      FROM generated_content
      ORDER BY created_at DESC`
   );
@@ -135,6 +136,7 @@ async function build(key: string): Promise<ArchiveIndex> {
       created_at: Number.isNaN(created.getTime()) ? String(r.created_at) : created.toISOString(),
       has_image: Boolean(r.has_image),
       image_thumbnail_url: r.has_image ? `/api/images/${r.id}/thumbnail` : null,
+      image_tile_url: r.has_image ? `/api/images/${r.id}/tile` : null,
       themes: THEMES.map((t) => t.id).filter((id) => themes.has(id)),
       quote: pickQuote(r.fiction_content),
       synopsis: r.synopsis ? String(r.synopsis) : null,

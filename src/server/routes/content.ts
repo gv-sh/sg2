@@ -6,6 +6,8 @@ import express, { Request, Response, NextFunction } from 'express';
 import boom from '@hapi/boom';
 import { z } from 'zod';
 import sharp from 'sharp';
+import fs from 'fs';
+import { sizePath, CONTENT_TYPE, type ImageSize } from '../imageStore.js';
 
 import { dataService, aiService, tidyTitle } from '../services.js';
 import { startGenerationJob, getGenerationJob, regenerateImageForStory } from '../generationJobs.js';
@@ -891,27 +893,16 @@ router.delete('/:id', async (req: TypedRequestParams<IdParamSchema>, res: Respon
  *       404:
  *         description: Image not found
  */
-router.get('/images/:id/original', async (req: TypedRequestParams<IdParamSchema>, res: Response, next: NextFunction) => {
-  try {
-    const { id } = req.params;
-    const content = await dataService.getGeneratedContentById(id);
-    
-    if (!content || !content.image_blob) {
-      return next(boom.notFound('Image not found'));
-    }
-    
-    // Set appropriate headers and serve the image blob
-    res.set({
-      'Content-Type': `image/${content.image_format || 'png'}`,
-      'Content-Length': content.image_size_bytes?.toString() || '0',
-      'Cache-Control': 'public, max-age=31536000' // 1 year cache
-    });
-    
-    res.end(content.image_blob);
-  } catch (error: any) {
-    next(boom.internal('Failed to retrieve image', error));
-  }
-});
+router.get('/images/:id/original', (req: TypedRequestParams<IdParamSchema>, res: Response, next: NextFunction) =>
+  serveImage(req.params.id, 'full', res, next));
+
+/** Phone-sized picture (768 wide) */
+router.get('/images/:id/medium', (req: TypedRequestParams<IdParamSchema>, res: Response, next: NextFunction) =>
+  serveImage(req.params.id, 'medium', res, next));
+
+/** Small square tile (240) for the mosaic and grid */
+router.get('/images/:id/tile', (req: TypedRequestParams<IdParamSchema>, res: Response, next: NextFunction) =>
+  serveImage(req.params.id, 'tile', res, next));
 
 /**
  * @swagger
@@ -936,47 +927,46 @@ router.get('/images/:id/original', async (req: TypedRequestParams<IdParamSchema>
  *       404:
  *         description: Image not found
  */
-router.get('/images/:id/thumbnail', async (req: TypedRequestParams<IdParamSchema>, res: Response, next: NextFunction) => {
+router.get('/images/:id/thumbnail', (req: TypedRequestParams<IdParamSchema>, res: Response, next: NextFunction) =>
+  serveImage(req.params.id, 'thumb', res, next));
+
+/**
+ * Send one size of a story's picture. Pictures saved as files are sent from disk with a
+ * long cache. Stories not yet moved fall back to the picture in the database: the
+ * original as stored, or a size made from it on the fly.
+ */
+const SIZE_SPEC: Record<ImageSize, (img: sharp.Sharp) => sharp.Sharp> = {
+  full: (img) => img.resize({ width: 1536, withoutEnlargement: true }).webp({ quality: 82 }),
+  medium: (img) => img.resize({ width: 768, withoutEnlargement: true }).webp({ quality: 78 }),
+  tile: (img) => img.resize(240, 240, { fit: 'cover' }).webp({ quality: 70 }),
+  thumb: (img) => img.resize({ width: 640, withoutEnlargement: true }).jpeg({ quality: 75, mozjpeg: true })
+};
+
+async function serveImage(id: string, size: ImageSize, res: Response, next: NextFunction) {
   try {
-    const { id } = req.params;
-    const data = await dataService.getThumbnailData(id);
-
-    if (!data || (!data.thumbnail && !data.original)) {
-      return next(boom.notFound('Thumbnail not found'));
+    const file = sizePath(id, size);
+    if (fs.existsSync(file)) {
+      res.set({ 'Content-Type': CONTENT_TYPE[size], 'Cache-Control': 'public, max-age=31536000, immutable' });
+      return res.sendFile(file);
     }
-
-    let thumbnail = data.thumbnail;
-
-    // First request for this story: make a small JPEG from the original and store it,
-    // so the library grid loads ~60 KB per card instead of the ~2 MB original
-    if (!thumbnail && data.original) {
-      try {
-        thumbnail = await sharp(data.original)
-          .resize({ width: 640, withoutEnlargement: true })
-          .jpeg({ quality: 75, mozjpeg: true })
-          .toBuffer();
-        await dataService.saveThumbnail(id, thumbnail);
-      } catch (thumbError) {
-        console.warn(`Thumbnail generation failed for ${id}, serving original:`, (thumbError as Error).message);
-        res.set({
-          'Content-Type': `image/${data.format || 'png'}`,
-          'Content-Length': data.original.length.toString(),
-          'Cache-Control': 'public, max-age=86400'
-        });
-        return res.end(data.original);
-      }
+    const data: any = await dataService.getThumbnailData(id);
+    if (!data || (!data.original && !data.thumbnail)) return next(boom.notFound('Image not found'));
+    // Not moved yet: the full picture is sent as stored
+    if (size === 'full' && data.original) {
+      res.set({ 'Content-Type': `image/${data.format || 'png'}`, 'Cache-Control': 'public, max-age=86400' });
+      return res.end(data.original);
     }
-
-    res.set({
-      'Content-Type': 'image/jpeg',
-      'Content-Length': thumbnail!.length.toString(),
-      'Cache-Control': 'public, max-age=31536000' // 1 year cache
-    });
-
-    res.end(thumbnail);
+    if (size === 'thumb' && data.thumbnail) {
+      res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' });
+      return res.end(data.thumbnail);
+    }
+    const source = data.original || data.thumbnail;
+    const out = await SIZE_SPEC[size](sharp(source, { failOn: 'none' })).toBuffer();
+    res.set({ 'Content-Type': CONTENT_TYPE[size], 'Cache-Control': 'public, max-age=86400' });
+    return res.end(out);
   } catch (error: any) {
-    next(boom.internal('Failed to retrieve thumbnail', error));
+    return next(boom.internal('Failed to retrieve image', error));
   }
-});
+}
 
 export default router;

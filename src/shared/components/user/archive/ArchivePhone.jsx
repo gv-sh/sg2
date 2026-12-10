@@ -33,7 +33,7 @@ const Tile = ({ story, onTap }) => (
     aria-label={`${story.year || ''} ${story.title}`}
   >
     {story.image_thumbnail_url && (
-      <img src={story.image_thumbnail_url} alt="" loading="lazy" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
+      <img src={story.image_tile_url || story.image_thumbnail_url} alt="" loading="lazy" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
     )}
     {story.year && (
       <span className="absolute bottom-1 left-1.5 text-[11px] font-bold text-white" style={{ textShadow: '0 1px 4px rgba(0,0,0,0.8)' }}>
@@ -122,7 +122,7 @@ const StoryCard = ({ story, list, onClose, onOpen, onPick }) => {
               <div className="grid grid-cols-3 gap-1.5">
                 {related.map((r) => (
                   <button key={r.id} type="button" onClick={() => onPick(r)} className="relative aspect-square overflow-hidden rounded-md bg-muted" aria-label={`${r.year || ''} ${r.title}`}>
-                    <img src={r.image_thumbnail_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                    <img src={r.image_tile_url || r.image_thumbnail_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
                     <span className="absolute bottom-1 left-1.5 text-[11px] font-bold text-white" style={{ textShadow: '0 1px 4px rgba(0,0,0,0.8)' }}>{r.year}</span>
                   </button>
                 ))}

@@ -36,6 +36,8 @@ export interface GeneratedContent {
   fiction_content: string;
   image_blob?: Buffer | null;
   image_thumbnail?: Buffer | null;
+  image_file?: string | null;
+  synopsis?: string | null;
   image_format: string;
   image_size_bytes: number;
   thumbnail_size_bytes: number;

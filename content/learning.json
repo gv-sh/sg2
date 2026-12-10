@@ -974,6 +974,35 @@
         "Individual",
         "Automated"
       ]
+    },
+    "narrative-ethos": {
+      "question": "What is the spirit of the world?",
+      "words": [
+        {
+          "label": "dystopian",
+          "meaning": "A world gone badly wrong: unfair, frightening or broken."
+        },
+        {
+          "label": "grim",
+          "meaning": "Hard and dark, with a little light."
+        },
+        {
+          "label": "mixed",
+          "meaning": "Good and bad side by side."
+        },
+        {
+          "label": "hopeful",
+          "meaning": "Problems remain, but things are getting better."
+        },
+        {
+          "label": "utopian",
+          "meaning": "A world that works well for nearly everyone."
+        }
+      ],
+      "ends": [
+        "Dystopian",
+        "Utopian"
+      ]
     }
   }
 }

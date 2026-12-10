@@ -123,7 +123,21 @@ export const valueWord = (param) => {
   if (param.type === 'range') {
     const words = sliderWords(param);
     const i = nearestWord(param, v);
-    return i >= 0 ? words[i].label : String(v);
+    if (i >= 0) return words[i].label;
+    // No words yet: describe the value by its two end labels instead of a number
+    const cfg = configOf(param);
+    if (cfg.minLabel && cfg.maxLabel) {
+      const { min, max } = rangeOf(param);
+      const t = max === min ? 0.5 : (Number(v) - min) / (max - min);
+      const lo = String(cfg.minLabel).toLowerCase();
+      const hi = String(cfg.maxLabel).toLowerCase();
+      if (t < 0.2) return lo;
+      if (t < 0.4) return `fairly ${lo}`;
+      if (t <= 0.6) return `between ${lo} and ${hi}`;
+      if (t <= 0.8) return `fairly ${hi}`;
+      return hi;
+    }
+    return String(v);
   }
   if (param.type === 'boolean') {
     const pv = param.parameter_values || {};

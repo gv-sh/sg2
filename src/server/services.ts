@@ -1340,6 +1340,16 @@ Reply with JSON only, in exactly this shape: {"scene": "...", "palette": ["#rrgg
     }
   }
 
+  /** Hard stop at max words: end on the last full sentence that fits, else cut and add an ellipsis */
+  static capWords(text: string, max: number): string {
+    const words = text.split(' ');
+    if (words.length <= max) return text;
+    const cut = words.slice(0, max).join(' ');
+    const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+    if (end > cut.length * 0.4) return cut.slice(0, end + 1);
+    return cut.replace(/[,;:\s]+$/, '') + '…';
+  }
+
   /** What happens in a story, in about 30 words (two short sentences). Returns null if it fails. */
   async generateSynopsis(title: string, storyText: string): Promise<string | null> {
     if (!this.isConfigured) return null;
@@ -1349,13 +1359,13 @@ Reply with JSON only, in exactly this shape: {"scene": "...", "palette": ["#rrgg
 ${storyText}
 
 Write a synopsis of what happens in it, for a reader deciding whether to read it.
-- Two short sentences, at most 30 words in all.
+- Two short sentences, at most 35 words in all.
 - Plain words a 12-year-old understands. Present tense. Say what happens and what is at stake; do not give away the ending.
 - No title, no quotation marks, no "In this story". Reply with the synopsis only.`;
     try {
       const result = await this.chatCompletion(fictionConfig, prompt, { maxTokens: 90 });
       const text = String(result.content || '').replace(/\s+/g, ' ').replace(/^["'\s]+|["'\s]+$/g, '').trim();
-      return text.length > 10 ? text : null;
+      return text.length > 10 ? AIService.capWords(text, 35) : null;
     } catch (error: any) {
       console.warn('Synopsis failed:', error.response?.data || error.message);
       return null;

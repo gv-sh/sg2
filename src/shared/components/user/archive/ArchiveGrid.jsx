@@ -84,24 +84,26 @@ const FeatureCard = ({ story, onOpen, ring }) => (
     <span className="absolute inset-x-6 bottom-6 flex flex-col gap-1.5 text-white">
       {story.year && <span className="text-6xl font-extrabold leading-none tracking-tight text-primary md:text-7xl">{story.year}</span>}
       <span className="text-2xl font-extrabold leading-tight md:text-[32px]">{story.title}</span>
-      {story.synopsis && <span className="max-w-[560px] text-[15px] leading-snug text-white/85 line-clamp-2">{story.synopsis}</span>}
-      <span className="text-sm text-white/70">{formatDate(story.created_at)}</span>
+      {story.synopsis && (
+        <span className="mt-1 max-w-[520px] border-l-2 border-primary pl-3 text-[15px] leading-[1.5] text-white/85 line-clamp-3">{story.synopsis}</span>
+      )}
+      <span className="mt-1 text-sm text-white/60">{formatDate(story.created_at)}</span>
     </span>
   </CardLink>
 );
 
 const StandardCard = ({ story, onOpen, ring }) => (
   <CardLink story={story} onOpen={onOpen} className={`${SPAN.S} flex flex-col border border-border bg-card ${ring}`}>
-    <span className="relative block h-[236px] shrink-0">
+    <span className={`relative block shrink-0 ${story.synopsis ? 'h-[196px]' : 'h-[236px]'}`}>
       {story.image_thumbnail_url
         ? <DevelopThumb src={story.image_thumbnail_url} />
         : <span className="absolute inset-0 bg-muted" />}
     </span>
-    <span className="flex flex-col gap-2 p-[18px] text-card-foreground">
+    <span className="flex flex-1 flex-col gap-2 p-[18px] text-card-foreground">
       {story.year && <span className="text-[32px] font-extrabold leading-none text-primary">{story.year}</span>}
       <span className="text-lg font-bold leading-snug line-clamp-2">{story.title}</span>
-      {story.synopsis && <span className="text-[14px] leading-snug text-muted-foreground line-clamp-2">{story.synopsis}</span>}
-      <span className="text-[13px] text-muted-foreground">{formatDate(story.created_at)}</span>
+      {story.synopsis && <span className="text-[13.5px] leading-[1.5] text-foreground/65 line-clamp-4">{story.synopsis}</span>}
+      <span className="mt-auto pt-1 text-[12px] uppercase tracking-[0.08em] text-muted-foreground/80">{formatDate(story.created_at)}</span>
     </span>
   </CardLink>
 );

@@ -12,6 +12,8 @@ import { EmptyLibrary } from './EmptyStates.jsx';
 import { fetchArchiveIndex } from '#user/services/api.js';
 import ArchiveCone, { canUseWebGL, useDarkMode } from '../archive/ArchiveCone.jsx';
 import ArchiveGrid from '../archive/ArchiveGrid.jsx';
+import ArchivePhone from '../archive/ArchivePhone.jsx';
+import { useIsPhone } from '../../../lib/useIsPhone.js';
 import { ThemeChips } from '../archive/ArchiveFilters.jsx';
 import GridConsole from '../archive/GridConsole.jsx';
 import { inDecade } from '../archive/DecadeMenu.jsx';
@@ -94,6 +96,7 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
   useEffect(() => { load(); }, [load]);
 
   const wide = useWideScreen();
+  const phone = useIsPhone();
   const dark = useDarkMode();
   const canCone = coneAvailable && !coneFailed && wide;
   const view = canCone && params.get('view') !== 'grid' ? 'cone' : 'grid';
@@ -162,6 +165,21 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
 
   if (index && total === 0) {
     return <div className="w-full pb-20"><PageHeader title="An Archive of Futures" line={countLine(0)} /><div className="px-6"><EmptyLibrary onCreateNew={onCreateNew} /></div></div>;
+  }
+
+  // Phone: a photo-gallery mosaic you scroll through time
+  if (phone) {
+    return (
+      <ArchivePhone
+        stories={stories}
+        themes={themes}
+        theme={theme}
+        onTheme={(t) => update({ theme: t })}
+        total={total}
+        onOpen={openStory}
+        status={status}
+      />
+    );
   }
 
   if (view === 'cone') {

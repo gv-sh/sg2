@@ -14,6 +14,7 @@ import { Server } from 'http';
 import fs from 'fs';
 
 import config from './config.js';
+import { warmArchiveIndex } from './archiveIndex.js';
 import routes from './routes/index.js';
 import {
   logger,
@@ -137,6 +138,8 @@ server = app.listen(PORT, () => {
     environment: config.get('env'),
     docs: `http://localhost:${PORT}/api/system/docs`
   });
+  // Prepare the archive list now, so the first visitor to the Archive does not wait
+  if (config.get('env') !== 'test') setTimeout(warmArchiveIndex, 1500);
 });
 
 // Handle shutdown signals

@@ -97,10 +97,11 @@ let cache: { key: string; at: number; value: ArchiveIndex } | null = null;
 let building: Promise<ArchiveIndex> | null = null;
 
 async function stateKey(): Promise<string> {
-  const row = await dataService.get(
-    'SELECT COUNT(*) AS n, MAX(created_at) AS m, SUM(image_blob IS NOT NULL) AS i, SUM(synopsis IS NOT NULL) AS s FROM generated_content'
-  );
-  return `${row?.n || 0}|${row?.m || ''}|${row?.i || 0}|${row?.s || 0}`;
+  // Kept to cheap queries: each one reads an index, never a row's image data
+  const a = await dataService.get('SELECT COUNT(*) AS n, MAX(created_at) AS m FROM generated_content');
+  const b = await dataService.get('SELECT COUNT(synopsis) AS s FROM generated_content INDEXED BY idx_content_synopsis');
+  const c = await dataService.get('SELECT SUM(image_blob IS NOT NULL) AS i FROM generated_content INDEXED BY idx_content_has_image');
+  return `${a?.n || 0}|${a?.m || ''}|${c?.i || 0}|${b?.s || 0}`;
 }
 
 async function build(key: string): Promise<ArchiveIndex> {
@@ -209,11 +210,25 @@ async function buildFacts(rows: any[]): Promise<string[]> {
 
 export async function getArchiveIndex(): Promise<ArchiveIndex> {
   const key = await stateKey();
-  if (cache && cache.key === key && Date.now() - cache.at < TTL_MS) return cache.value;
+  if (cache) {
+    // Serve what is ready straight away; rebuild in the background when stories changed
+    // (or the copy is old). Building reads past every image, so nobody waits for it.
+    if ((cache.key !== key || Date.now() - cache.at > TTL_MS) && !building) {
+      building = build(key)
+        .catch((e) => { console.warn('Archive rebuild failed:', e?.message); return cache!.value; })
+        .finally(() => { building = null; });
+    }
+    return cache.value;
+  }
   if (!building) {
     building = build(key).finally(() => { building = null; });
   }
   return building;
+}
+
+/** Build the archive list once at server start, so the first visitor does not wait */
+export function warmArchiveIndex(): void {
+  getArchiveIndex().then(() => console.log('Archive list ready')).catch((e) => console.warn('Archive warm-up failed:', e?.message));
 }
 
 /** Same shape as saved, with old test parameter ids renamed to today's ids. */

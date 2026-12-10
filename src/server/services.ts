@@ -155,6 +155,9 @@ class DataService {
         console.log(`Added column ${table}.${column}`);
       }
     }
+    // Counting synopses must not read past each row's image data
+    await this.run('CREATE INDEX IF NOT EXISTS idx_content_synopsis ON generated_content(synopsis)');
+    await this.run('CREATE INDEX IF NOT EXISTS idx_content_has_image ON generated_content((image_blob IS NOT NULL))');
   }
 
   /**

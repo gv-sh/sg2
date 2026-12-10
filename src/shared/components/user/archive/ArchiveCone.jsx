@@ -39,7 +39,9 @@ export const useDarkMode = () => {
 };
 const LENGTH = 1000;      // length of the cone along its axis (x)
 const RADIUS = 300;       // radius of the open end
-const START_RADIUS = 0.45; // the cone is already wide at now, like the home page sphere
+const FLARE = 0.5;         // the cone comes to a point at now and opens out quickly
+/** Radius of the cone at t (0 = now, 1 = 2100) */
+const coneRadius = (t) => RADIUS * Math.pow(clamp(t, 0, 1), FLARE);
 const PAST_LENGTH = 300;  // the line behind now that carries the futures we've already reached
 const THEME_ORDER = ['planet', 'money', 'people', 'technology', 'power'];
 const OVERVIEW_END = 0.06; // travel below this blends from the side view into the cone
@@ -233,7 +235,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       if (pl.past) {
         v = new THREE.Vector3(pl.x, pl.jy, pl.jz);
       } else {
-        const r = RADIUS * (START_RADIUS + (1 - START_RADIUS) * Math.min(1, pl.t)) * pl.rho;
+        const r = coneRadius(pl.t) * pl.rho;
         v = new THREE.Vector3(pl.t * LENGTH, Math.sin(pl.phi) * r, Math.cos(pl.phi) * r);
       }
       local.push(v);
@@ -307,7 +309,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
 
     // Camera poses: a side view of the whole cone, and a view along the axis
     const overviewPos = new THREE.Vector3(LENGTH * 0.38, 240, 1100);
-    const overviewLook = new THREE.Vector3(LENGTH * 0.38 + 60, -45, 0);
+    const overviewLook = new THREE.Vector3(LENGTH * 0.38 + 60, 30, 0);
     // Inside the cone the camera trails the travel point, further back as the cone widens,
     // so the decade you are in stays in view
     const axisPose = (travel) => {
@@ -319,6 +321,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
     let fovOverview = 50;
     let fovTravel = 70;
     let travel = 0;
+    let viewShift = -1;
     const camLook = new THREE.Vector3();
     const applyFov = (fov) => {
       if (Math.abs(camera.fov - fov) < 0.01) return;
@@ -340,6 +343,12 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
         camLook.copy(a.look);
       }
       applyFov(fovOverview + (fovTravel - fovOverview) * e);
+      // The console sits at the top, so the view along the axis is centred a little lower
+      const shift = Math.round(size2.h * 0.1 * e);
+      if (shift !== viewShift) {
+        viewShift = shift;
+        camera.setViewOffset(size2.w, size2.h, 0, -shift, size2.w, size2.h);
+      }
       camera.lookAt(camLook);
       const travelling = tv > OVERVIEW_END * 0.6;
       material.uniforms.uNowX.value = travelling ? clamp(tv, 0, 1) * LENGTH : -1e6;
@@ -355,6 +364,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       renderer.domElement.style.width = `${w}px`;
       renderer.domElement.style.height = `${h}px`;
       camera.aspect = w / h;
+      viewShift = -1; // re-apply the view offset at the new size
       fovOverview = w / h < 1 ? 75 : 50;
       fovTravel = w / h < 1 ? 85 : 70;
       // Tall screens: step back so the whole cone fits across
@@ -470,7 +480,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       const { w, h } = size2;
       const overview = travel <= OVERVIEW_END * 0.5;
       const tipScreen = overview ? toScreen(tipVec, w, h) : null;
-      place(nowLabelRef.current, tipScreen ? { x: tipScreen.x, y: tipScreen.y - RADIUS * START_RADIUS * 0.75 } : null, -30, -28);
+      place(nowLabelRef.current, tipScreen ? { x: tipScreen.x, y: tipScreen.y - 12 } : null, -30, -28);
       place(endLabelRef.current, overview ? toScreen(endVec, w, h) : null, 12, -9);
       place(pastLabelRef.current, overview && hasPast ? toScreen(pastVec, w, h) : null, -90, 18);
       const hov = hoveredRef.current;
@@ -523,7 +533,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       if (nextFocus !== focusDecade) { focusDecade = nextFocus; restyle(); }
       if (focusDecade !== null && focusDecade <= END_YEAR) {
         const t = yearToT(focusDecade + 5);
-        const r = RADIUS * (START_RADIUS + (1 - START_RADIUS) * t) * 0.98;
+        const r = coneRadius(t) * 0.98;
         ring.position.set(t * LENGTH, 0, 0);
         ring.scale.set(1, r, r);
         ringMat.opacity = ease(ringMat.opacity, 0.4, k);
@@ -662,7 +672,7 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
       </div>
 
       {/* Year counter */}
-      <div className="pointer-events-none absolute right-5 top-[200px] flex flex-col items-end gap-1 md:right-16 md:top-[84px]" aria-live="polite">
+      <div className="pointer-events-none absolute bottom-14 right-5 flex flex-col items-end gap-1 md:right-16" aria-live="polite">
         <span className="text-5xl font-extrabold leading-none tracking-tight text-primary md:text-[72px]">
           {atNow ? 'Now' : focus && focus <= END_YEAR ? `${focus}s` : year}
         </span>
@@ -675,15 +685,15 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
         </span>
       </div>
 
-      {/* Console: theme pills, the timeline and a single instruction */}
-      <div className="absolute inset-x-5 bottom-4 flex flex-col items-center gap-3 md:inset-x-16 md:bottom-5">
+      {/* Console under the title row: theme pills and the timeline */}
+      <div className="absolute inset-x-5 top-[64px] flex flex-col items-center gap-2 md:inset-x-16">
         {children && <div className="flex w-full justify-center">{children}</div>}
         <div className="relative w-full">
           {!atNow && (
             <button
               type="button"
               onClick={() => setTravel(0)}
-              className="absolute -top-8 right-0 z-10 rounded-full border border-border bg-background/70 px-3 py-1 text-[12px] text-foreground/80 hover:border-foreground/50"
+              className="absolute -top-10 right-0 z-10 rounded-full border border-border bg-background/70 px-3 py-1 text-[12px] text-foreground/80 hover:border-foreground/50"
             >
               Back to now
             </button>
@@ -697,10 +707,12 @@ const ArchiveCone = ({ stories, activeTheme = 'all', onOpen, onFail, className =
             onStep={(d) => setTravel(d === 'home' ? 0 : d === 'end' ? 1 : travelTarget.current + d * 0.03)}
           />
         </div>
-        <p className="m-0 text-center text-[13px] text-muted-foreground md:text-sm">
-          Slide the timeline to travel through time · Drag the cone to turn it · Select a story to see it
-        </p>
       </div>
+
+      {/* A single instruction, at the foot of the page */}
+      <p className="pointer-events-none absolute inset-x-0 bottom-5 m-0 text-center text-[13px] text-muted-foreground md:text-sm">
+        Slide the timeline to travel through time · Drag the cone to turn it · Select a story to see it
+      </p>
 
       {hoveredStory && (
         <div

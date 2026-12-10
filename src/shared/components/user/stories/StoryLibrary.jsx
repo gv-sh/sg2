@@ -199,13 +199,32 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
   }
 
   return (
-    // Room at the bottom so the last cards clear the console
-    <div className="w-full pb-[200px]">
-      <PageHeader
-        title="An Archive of Futures"
-        line={countLine(total)}
-        actions={<ViewSwitch view={view} onChange={(v) => update({ view: v })} coneAvailable={canCone} />}
-      />
+    <div className="w-full pb-16">
+      {!index && (
+        <PageHeader
+          title="An Archive of Futures"
+          line={countLine(total)}
+          actions={<ViewSwitch view={view} onChange={(v) => update({ view: v })} coneAvailable={canCone} />}
+        />
+      )}
+      {/* The console sits at the top and keeps the room it needs above the cards */}
+      {index && (
+        <GridConsole
+          stories={stories}
+          decade={decade}
+          theme={theme}
+          onDecade={(d) => update({ decade: d })}
+          header={(
+            <PageHeader
+              title="An Archive of Futures"
+              line={countLine(total)}
+              actions={<ViewSwitch view={view} onChange={(v) => update({ view: v })} coneAvailable={canCone} />}
+            />
+          )}
+        >
+          <ThemeChips themes={themes} active={theme} onChange={(t) => update({ theme: t })} total={total} size="sm" scroll />
+        </GridConsole>
+      )}
       <div className="px-5 md:px-8">
         {status}
         {index && (gridStories.length === 0 ? (
@@ -217,11 +236,6 @@ const StoryLibrary = ({ onCreateNew, highlightedStoryId }) => {
           <ArchiveGrid stories={gridStories} onOpen={openStory} highlightedId={highlightedStoryId} />
         ))}
       </div>
-      {index && (
-        <GridConsole stories={stories} decade={decade} theme={theme} onDecade={(d) => update({ decade: d })}>
-          <ThemeChips themes={themes} active={theme} onChange={(t) => update({ theme: t })} total={total} size="sm" scroll />
-        </GridConsole>
-      )}
     </div>
   );
 };

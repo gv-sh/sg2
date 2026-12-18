@@ -135,9 +135,26 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
   const deckLayers = useMemo(() => layers.filter((l) => cardsIn(l.id).length).slice(0, SIX), [layers, byLayer]);
   const layerName = (id) => layers.find((l) => l.id === id)?.name || '';
 
+  // Each layer is a real deck: its cards in a shuffled order, dealt one after another.
+  // Every card comes up once before any repeats; then the deck is shuffled again.
+  // Cards already in the hand are skipped.
+  const decks = useRef({});
   const drawFrom = (layerId, exclude) => {
-    const pool = cardsIn(layerId).filter((p) => !exclude.has(p.id));
-    return pool.length ? sample(pool) : null;
+    const all = cardsIn(layerId);
+    if (!all.length) return null;
+    for (let tries = 0; tries < 2; tries += 1) {
+      let d = decks.current[layerId];
+      if (!d || !d.order.length) {
+        const order = all.map((p) => p.id).sort(() => Math.random() - 0.5);
+        d = { order };
+        decks.current[layerId] = d;
+      }
+      while (d.order.length) {
+        const id = d.order.shift();
+        if (!exclude.has(id)) return all.find((p) => p.id === id) || null;
+      }
+    }
+    return null;
   };
 
   const dealSix = () => {
@@ -258,6 +275,7 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
               type="button"
               onClick={onWrite}
               disabled={!keptCount}
+              data-tour="simple-write-top"
               className="inline-flex h-9 items-center rounded-full border px-4 text-[13px] font-medium transition-colors hover:border-foreground/50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Write my story &rarr;

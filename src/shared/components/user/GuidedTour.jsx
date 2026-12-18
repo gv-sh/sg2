@@ -1,7 +1,6 @@
 // src/components/GuidedTour.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { ChevronRight, X, BookOpen, Sparkles, Dices, ZoomIn, Settings2, Layers, Boxes } from 'lucide-react';
-import TourHighlight from './TourHighlight.jsx';
 
 const GuidedTour = ({ onClose }) => {
   const [currentStep, setCurrentStep] = useState(0);
@@ -51,7 +50,7 @@ const GuidedTour = ({ onClose }) => {
       content: "Choose how the story should feel, then write it. Any card you haven't answered is left for the story to decide.",
       position: "top",
       icon: <BookOpen className="h-4 w-4 text-primary" />,
-      target: ['[data-tour="simple-write"]', '[data-tour="deal-more"]']
+      target: ['[data-tour="simple-write"]', '[data-tour="simple-write-top"]']
     },
     {
       title: "Simple or Advanced",
@@ -151,60 +150,91 @@ const GuidedTour = ({ onClose }) => {
   }
   
 
+  return <TourLayer step={steps[currentStep]} index={currentStep} count={steps.length} target={targetOf(steps[currentStep])} onNext={nextStep} onClose={completeTour} />;
+};
+
+/** The page blurs and dims everywhere except the part being explained, which keeps a
+ *  yellow outline; the box sits beside that part so it never covers it. */
+const PAD = 8;
+const TourLayer = ({ step, index, count, target, onNext, onClose }) => {
+  const boxRef = useRef(null);
+  const [rect, setRect] = useState(null);
+  const [box, setBox] = useState({ top: 0, left: 0, ready: false });
+
+  useLayoutEffect(() => {
+    if (!target) { setRect(null); return undefined; }
+    const el = document.querySelector(target);
+    if (!el) { setRect(null); return undefined; }
+    const r0 = el.getBoundingClientRect();
+    if (r0.top < 0 || r0.bottom > window.innerHeight) el.scrollIntoView({ block: 'center' });
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      setRect({ top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
+    return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };
+  }, [target, index]);
+
+  // Place the box below the highlight, or above, or to the side; centred when there is none
+  useLayoutEffect(() => {
+    const b = boxRef.current;
+    if (!b) return;
+    const bw = b.offsetWidth; const bh = b.offsetHeight;
+    const vw = window.innerWidth; const vh = window.innerHeight; const m = 16;
+    if (!rect) { setBox({ top: (vh - bh) / 2, left: (vw - bw) / 2, ready: true }); return; }
+    const clampX = (x) => Math.min(Math.max(x, m), vw - bw - m);
+    const clampY = (y) => Math.min(Math.max(y, m), vh - bh - m);
+    const cx = rect.left + rect.width / 2 - bw / 2;
+    if (rect.top + rect.height + m + bh <= vh - m) setBox({ top: rect.top + rect.height + m, left: clampX(cx), ready: true });
+    else if (rect.top - m - bh >= m) setBox({ top: rect.top - m - bh, left: clampX(cx), ready: true });
+    else if (rect.left + rect.width + m + bw <= vw - m) setBox({ top: clampY(rect.top), left: rect.left + rect.width + m, ready: true });
+    else if (rect.left - m - bw >= m) setBox({ top: clampY(rect.top), left: rect.left - m - bw, ready: true });
+    else setBox({ top: vh - bh - m, left: clampX(cx), ready: true });
+  }, [rect, index]);
+
+  const veil = 'fixed bg-black/45 backdrop-blur-[3px] transition-all duration-300';
   return (
-    <>
-      {/* Tour highlight overlay */}
-      <TourHighlight 
-        target={targetOf(steps[currentStep])} 
-        isVisible={isVisible}
-      />
-      
-      {/* Tour modal */}
-      <div className="fixed inset-0 bg-black bg-opacity-40 z-50 flex items-center justify-center p-4" style={{zIndex: 9999}}>
-        <div className="bg-card rounded-lg border border-border shadow-2xl w-full max-w-md p-6 opacity-100 transition-all duration-300 transform scale-100">
-        <div className="flex justify-between items-start mb-4">
+    <div className="fixed inset-0" style={{ zIndex: 9999 }} role="dialog" aria-modal="true" aria-label={step.title}>
+      {rect ? (
+        <>
+          <div className={veil} style={{ top: 0, left: 0, right: 0, height: Math.max(0, rect.top) }} />
+          <div className={veil} style={{ top: rect.top + rect.height, left: 0, right: 0, bottom: 0 }} />
+          <div className={veil} style={{ top: rect.top, left: 0, width: Math.max(0, rect.left), height: rect.height }} />
+          <div className={veil} style={{ top: rect.top, left: rect.left + rect.width, right: 0, height: rect.height }} />
+          <div className="pointer-events-none fixed rounded-2xl ring-2 ring-primary transition-all duration-300" style={rect} />
+        </>
+      ) : (
+        <div className={`${veil} inset-0`} />
+      )}
+      <div
+        ref={boxRef}
+        className="fixed w-[min(26rem,calc(100vw-2rem))] rounded-xl border bg-card p-5 shadow-2xl transition-[top,left,opacity] duration-300"
+        style={{ top: box.top, left: box.left, opacity: box.ready ? 1 : 0 }}
+      >
+        <div className="mb-3 flex items-start justify-between">
           <div className="flex items-center gap-3">
-            {steps[currentStep].icon}
-            <h3 className="text-base font-semibold text-foreground">{steps[currentStep].title}</h3>
+            {step.icon}
+            <h3 className="text-base font-semibold text-foreground">{step.title}</h3>
           </div>
-          <button 
-            onClick={completeTour}
-            className="text-muted-foreground hover:text-foreground p-1 rounded-sm transition-colors"
-          >
+          <button type="button" onClick={onClose} aria-label="Close the tour" className="rounded-sm p-1 text-muted-foreground transition-colors hover:text-foreground">
             <X className="h-4 w-4" />
           </button>
         </div>
-        
-        <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
-          {steps[currentStep].content}
-        </p>
-        
-        <div className="space-y-4">
-          <div className="flex justify-center space-x-1.5">
-            {steps.map((_, index) => (
-              <div 
-                key={index}
-                className={`h-1.5 w-5 rounded-full transition-colors ${
-                  index === currentStep ? 'bg-primary' : 'bg-muted'
-                }`}
-              />
+        <p className="mb-5 text-sm leading-relaxed text-muted-foreground">{step.content}</p>
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex space-x-1.5">
+            {Array.from({ length: count }, (_, i) => (
+              <div key={i} className={`h-1.5 w-4 rounded-full transition-colors ${i === index ? 'bg-primary' : 'bg-muted'}`} />
             ))}
           </div>
-          
-          <button
-            onClick={nextStep}
-            className="w-full bg-primary text-primary-foreground py-3 rounded-md flex items-center justify-center font-medium hover:bg-primary/90 transition-colors"
-          >
-            {currentStep < steps.length - 1 ? (
-              <>Next <ChevronRight className="h-3.5 w-3.5 ml-1" /></>
-            ) : (
-              'Get Started'
-            )}
+          <button type="button" onClick={onNext} className="flex items-center rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90">
+            {index < count - 1 ? <>Next <ChevronRight className="ml-1 h-3.5 w-3.5" /></> : 'Get started'}
           </button>
         </div>
-        </div>
       </div>
-    </>
+    </div>
   );
 };
 

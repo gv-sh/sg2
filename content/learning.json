@@ -1014,7 +1014,8 @@
           "Widespread",
           "Rare"
         ]
-      }
+      },
+      "question": "How honest are the people who run the law?"
     },
     "legal-freedom-of-speech": {
       "relabel": {
@@ -1026,7 +1027,8 @@
           "Silenced",
           "Free"
         ]
-      }
+      },
+      "question": "How freely can people say what they think?"
     },
     "legal-sovereignty": {
       "relabel": {
@@ -1038,7 +1040,8 @@
           "Guarded",
           "Open"
         ]
-      }
+      },
+      "question": "How tightly does a place guard its borders?"
     },
     "legal-surveillance": {
       "relabel": {
@@ -1050,7 +1053,8 @@
           "Private",
           "Watched"
         ]
-      }
+      },
+      "question": "How closely are people watched?"
     },
     "legal-transparency": {
       "relabel": {
@@ -1062,7 +1066,8 @@
           "Secretive",
           "Open"
         ]
-      }
+      },
+      "question": "Can people see how the law works?"
     },
     "society-educational-content": {
       "relabel": {
@@ -1074,7 +1079,8 @@
           "One-sided",
           "Open-minded"
         ]
-      }
+      },
+      "question": "What do schools teach?"
     },
     "society-gender-roles": {
       "relabel": {
@@ -1086,7 +1092,8 @@
           "Flexible",
           "Strict"
         ]
-      }
+      },
+      "question": "How fixed are the roles for men and women?"
     },
     "society-mental-health": {
       "relabel": {
@@ -1098,7 +1105,8 @@
           "Hidden",
           "Supported"
         ]
-      }
+      },
+      "question": "How do people look after their minds and feelings?"
     },
     "society-social-classes": {
       "relabel": {
@@ -1110,7 +1118,8 @@
           "Blurred",
           "Rigid"
         ]
-      }
+      },
+      "question": "How easy is it to move between rich and poor?"
     },
     "technology-post-scarcity": {
       "relabel": {
@@ -1122,7 +1131,8 @@
           "Scarce",
           "Plentiful"
         ]
-      }
+      },
+      "question": "Is there enough of everything for everyone?"
     },
     "technology-transportation": {
       "relabel": {
@@ -1134,7 +1144,146 @@
           "Slow",
           "Fast"
         ]
-      }
+      },
+      "question": "How fast do people and things get around?"
+    },
+    "society-altruism": {
+      "question": "How much do people help each other?"
+    },
+    "society-aspirations": {
+      "question": "What do people dream about?"
+    },
+    "society-censorship": {
+      "question": "How much are people allowed to read, watch and hear?"
+    },
+    "society-community-bonds": {
+      "question": "Who do people feel they belong to?"
+    },
+    "society-cultural-norms": {
+      "question": "How closely do people stick to tradition?"
+    },
+    "society-divine-focus": {
+      "question": "What do people believe about gods?"
+    },
+    "society-education-access": {
+      "question": "Who gets to go to school?"
+    },
+    "society-family-unit": {
+      "question": "What does a family look like?"
+    },
+    "society-healthcare-access": {
+      "question": "Who gets to see a doctor?"
+    },
+    "society-innovation": {
+      "question": "How do people feel about new ideas?"
+    },
+    "society-knowledge-storage": {
+      "question": "How do people keep what they know?"
+    },
+    "society-life-expectancy": {
+      "question": "How long do people live?"
+    },
+    "society-moral-basis": {
+      "question": "Where do ideas of right and wrong come from?"
+    },
+    "society-public-spaces": {
+      "question": "Who are parks and streets for?"
+    },
+    "society-rebellion": {
+      "question": "How do people push back when things are unfair?"
+    },
+    "society-reigious-tolerance": {
+      "question": "How do people treat other faiths?"
+    },
+    "society-religions-role": {
+      "question": "How much does religion shape daily life?"
+    },
+    "society-social-hierarchy": {
+      "question": "What decides who is at the top?"
+    },
+    "society-work-life-balance": {
+      "question": "How do people split their time between work and rest?"
+    },
+    "legal-ai-governance": {
+      "question": "How much say does AI have in making the rules?"
+    },
+    "legal-assembly": {
+      "question": "Can people gather in groups?"
+    },
+    "legal-contracts": {
+      "question": "How do people make deals with each other?"
+    },
+    "legal-dispute-resolution": {
+      "question": "How are fights and arguments settled?"
+    },
+    "legal-enforcement-bodies": {
+      "question": "Who makes sure people follow the law?"
+    },
+    "legal-genetic-laws": {
+      "question": "What are the rules about changing genes?"
+    },
+    "legal-legal-philosophy": {
+      "question": "What is justice mostly for?"
+    },
+    "legal-moral-basis": {
+      "question": "Are the laws fixed, or do they change with the times?"
+    },
+    "legal-movement": {
+      "question": "Can people travel wherever they want?"
+    },
+    "legal-penalties": {
+      "question": "What happens to people who break the law?"
+    },
+    "legal-prisons": {
+      "question": "What are prisons like?"
+    },
+    "legal-source-of-law": {
+      "question": "Where do the rules come from?"
+    },
+    "legal-trials": {
+      "question": "Who decides if someone is guilty?"
+    },
+    "legal-use-of-force": {
+      "question": "How rough are the people who enforce the law?"
+    },
+    "politics-civic-engagement": {
+      "question": "How much do people take part in politics?"
+    },
+    "politics-diplomatic-stance": {
+      "question": "How does your world get along with other places?"
+    },
+    "politics-legitimacy-source": {
+      "question": "Why do people follow their leaders?"
+    },
+    "politics-power-distribution": {
+      "question": "Is power held in one place or spread out?"
+    },
+    "politics-social-values": {
+      "question": "Does your world hold on to old ways or try new ones?"
+    },
+    "politics-voting-rights": {
+      "question": "Who gets to vote?"
+    },
+    "technology-ai-rights": {
+      "question": "Does AI have rights?"
+    },
+    "technology-communication": {
+      "question": "How do people talk across distances?"
+    },
+    "technology-cybernetic-mods": {
+      "question": "Do people put machines in their bodies?"
+    },
+    "technology-data-privacy": {
+      "question": "Who can see your personal information?"
+    },
+    "technology-genetic-editing": {
+      "question": "What do people use gene editing for?"
+    },
+    "technology-technology-adoption": {
+      "question": "How advanced is the technology?"
+    },
+    "technology-time-manipulation": {
+      "question": "Can people change time?"
     }
   }
 }

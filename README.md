@@ -304,11 +304,41 @@ npm run type-check:server
 - **Settings management**
 
 ### 🎨 User Experience
+- **Two ways to create**: Simple (a hand of cards) and Advanced (every building block)
 - **Interactive content generation** with real-time feedback
 - **Pictures** stored as files in four sizes, so phones and the archive load small images
 - **PDF export** capabilities  
 - **Responsive design** for all devices
 - **3D visualizations** with Three.js
+
+## 🧭 The public site
+
+| Page | Address | Code |
+|------|---------|------|
+| Home | `/` | `src/user/pages/Landing.jsx`. On a phone: press and hold to travel to a random future (`landing/HoldToTravel.jsx`) |
+| Create Story | `/parameters` | `src/user/pages/CreateStory.jsx`, with Simple mode in `create/SimpleDeck.jsx` |
+| Story | `/story?id=…` | Story text, picture, and the choices that made it |
+| Archive | `/library` | Desktop: grid and galaxy views. Phone: a photo-gallery mosaic you scroll through time (`archive/ArchivePhone.jsx`) |
+| About | `/about` | `src/user/pages/About.jsx`; the "did you know" questions are in `about/questions.json` |
+
+### Create Story: Simple and Advanced
+The header of Create ("Make a future in 2089", the year timeline) is the same in both modes. A switch next to **Take the tour** changes mode. Simple is the default; the choice is remembered for the browser session (`specgen-create-mode` in sessionStorage).
+
+**Simple: a hand of cards** (`create/SimpleDeck.jsx`), made with 12 to 16 year olds in mind
+- **Deal my cards** deals six cards, one per layer (Environment, Society, Economics, Politics, Legal, Technology). Each card is one building block.
+- **Which blocks can be cards:** blocks with a plain-language `question` and named answers (options, or slider words). A layer with no written questions yet deals its blocks that have named answers, using their description as the question. Writing questions in `content/learning.json` improves those cards.
+- **The open card** lifts above its place in the hand. Pick an answer to see its meaning, then **Keep**. **Shuffle** deals another card from the same layer. Slider blocks show their words as answers.
+- **Kept cards** lie face up: layer and answer in the corner, question and meaning below. Click one to change it.
+- **Deal another card** adds up to 3 extra cards, from any layer or a chosen one. When the hand is wider than the row, cards overlap and lift on hover.
+- **How should the story feel?** sets the Tone & Mood block. Optional.
+- **Write my story** works from the first kept card. Cards not kept are left for the story to decide.
+- Kept cards (and the mood) become the selected building blocks, so generation is the same as in Advanced.
+
+**Advanced** is the full builder: layers on the left, building blocks in the middle, your world (up to 6 blocks) on the right, and How it's told above Generate.
+
+**Take the tour** (`src/shared/components/user/GuidedTour.jsx`) runs a 7-step tour for whichever mode is on screen. Steps point at elements marked with `data-tour="…"`.
+
+On a phone, Create shows a "needs a bigger screen" note instead of either mode.
 
 ## 💾 Data and storage
 

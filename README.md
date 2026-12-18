@@ -391,6 +391,7 @@ All live in `scripts/`, run with `npx tsx`, and read `DB_PATH`. On the server ru
 |--------|--------------|
 | `move-images-to-files.ts` | One-time: moves pictures out of the database into `data/images`. Run without flags to write the files, check the site, back up `data/images`, then `--clear` to empty the database copies and shrink the file. Done on the live server on 10 Dec 2026. |
 | `write-synopses.ts` | Writes a synopsis for every story without one. New stories get one automatically. Needs the OpenAI key. `--limit N` to try a few. |
+| `merge-duplicate-blocks.ts` | One-time (Dec 2026): folds the second Economic Ideology block into the first (adding Mixed and Post-Scarcity) and renames Legal's Moral Basis to Legal Approach. Run before `apply-content.ts`. |
 | `apply-content.ts <file>` | Loads plain-language layer summaries, building-block questions and option meanings from `content/learning.json`. Only what the file mentions changes. |
 
 Long runs on the server: use `nohup ... > run.log 2>&1 &` and `tail -f run.log`, so a dropped connection does not stop the script.

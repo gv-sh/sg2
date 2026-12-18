@@ -49,6 +49,12 @@
         },
         "Anarchism": {
           "meaning": "No rulers or bosses. People organise work themselves."
+        },
+        "Mixed": {
+          "meaning": "Some things are run by businesses, some by the government."
+        },
+        "Post-Scarcity": {
+          "meaning": "Machines make so much that nobody needs to buy or sell."
         }
       }
     },
@@ -1015,7 +1021,33 @@
           "Rare"
         ]
       },
-      "question": "How honest are the people who run the law?"
+      "question": "How honest are the people who run the law?",
+      "ends": [
+        "Widespread",
+        "Rare"
+      ],
+      "words": [
+        {
+          "label": "bribes everywhere",
+          "meaning": "Nothing gets done without paying someone."
+        },
+        {
+          "label": "common",
+          "meaning": "Bribes and favours are part of life."
+        },
+        {
+          "label": "sometimes",
+          "meaning": "Some officials cheat, others are honest."
+        },
+        {
+          "label": "uncommon",
+          "meaning": "Cheating is rare and usually caught."
+        },
+        {
+          "label": "almost none",
+          "meaning": "Officials are trusted to be honest."
+        }
+      ]
     },
     "legal-freedom-of-speech": {
       "relabel": {
@@ -1028,7 +1060,33 @@
           "Free"
         ]
       },
-      "question": "How freely can people say what they think?"
+      "question": "How freely can people say what they think?",
+      "ends": [
+        "Silenced",
+        "Free"
+      ],
+      "words": [
+        {
+          "label": "silenced",
+          "meaning": "Speaking against those in power is punished."
+        },
+        {
+          "label": "careful",
+          "meaning": "People choose their words carefully."
+        },
+        {
+          "label": "some limits",
+          "meaning": "Most things can be said, but some topics are banned."
+        },
+        {
+          "label": "mostly free",
+          "meaning": "People speak openly about almost anything."
+        },
+        {
+          "label": "say anything",
+          "meaning": "Nothing anyone says is punished."
+        }
+      ]
     },
     "legal-sovereignty": {
       "relabel": {
@@ -1041,7 +1099,33 @@
           "Open"
         ]
       },
-      "question": "How tightly does a place guard its borders?"
+      "question": "How tightly does a place guard its borders?",
+      "ends": [
+        "Guarded",
+        "Open"
+      ],
+      "words": [
+        {
+          "label": "closed borders",
+          "meaning": "Almost nobody gets in or out."
+        },
+        {
+          "label": "strict borders",
+          "meaning": "Crossing needs many papers and checks."
+        },
+        {
+          "label": "controlled borders",
+          "meaning": "People can cross with the right papers."
+        },
+        {
+          "label": "easy to cross",
+          "meaning": "Most people can come and go."
+        },
+        {
+          "label": "no borders",
+          "meaning": "People move freely between places."
+        }
+      ]
     },
     "legal-surveillance": {
       "relabel": {
@@ -1054,7 +1138,33 @@
           "Watched"
         ]
       },
-      "question": "How closely are people watched?"
+      "question": "How closely are people watched?",
+      "ends": [
+        "Private",
+        "Watched"
+      ],
+      "words": [
+        {
+          "label": "left alone",
+          "meaning": "Nobody watches what people do."
+        },
+        {
+          "label": "rarely watched",
+          "meaning": "A few places have cameras."
+        },
+        {
+          "label": "sometimes watched",
+          "meaning": "Cameras and records are common."
+        },
+        {
+          "label": "often watched",
+          "meaning": "Most of what people do is tracked."
+        },
+        {
+          "label": "watched always",
+          "meaning": "Every move and word is recorded."
+        }
+      ]
     },
     "legal-transparency": {
       "relabel": {
@@ -1067,7 +1177,33 @@
           "Open"
         ]
       },
-      "question": "Can people see how the law works?"
+      "question": "Can people see how the law works?",
+      "ends": [
+        "Secretive",
+        "Open"
+      ],
+      "words": [
+        {
+          "label": "all secret",
+          "meaning": "Nobody knows how laws are made or used."
+        },
+        {
+          "label": "mostly hidden",
+          "meaning": "A little is shared, most is kept quiet."
+        },
+        {
+          "label": "partly open",
+          "meaning": "Some trials and decisions are public."
+        },
+        {
+          "label": "mostly open",
+          "meaning": "Most laws and trials can be seen by anyone."
+        },
+        {
+          "label": "fully open",
+          "meaning": "Every law, trial and decision is public."
+        }
+      ]
     },
     "society-educational-content": {
       "relabel": {
@@ -1080,7 +1216,33 @@
           "Open-minded"
         ]
       },
-      "question": "What do schools teach?"
+      "question": "What do schools teach?",
+      "ends": [
+        "One-sided",
+        "Open-minded"
+      ],
+      "words": [
+        {
+          "label": "one official story",
+          "meaning": "Schools teach only what those in charge want."
+        },
+        {
+          "label": "mostly fixed",
+          "meaning": "Lessons stick to a set list, with little questioning."
+        },
+        {
+          "label": "some debate",
+          "meaning": "Students hear a few sides of some topics."
+        },
+        {
+          "label": "many views",
+          "meaning": "Students learn many points of view."
+        },
+        {
+          "label": "question everything",
+          "meaning": "Students are taught to test every idea."
+        }
+      ]
     },
     "society-gender-roles": {
       "relabel": {
@@ -1093,7 +1255,33 @@
           "Strict"
         ]
       },
-      "question": "How fixed are the roles for men and women?"
+      "question": "How fixed are the roles for men and women?",
+      "ends": [
+        "Flexible",
+        "Strict"
+      ],
+      "words": [
+        {
+          "label": "anyone, anything",
+          "meaning": "Jobs and roles have nothing to do with gender."
+        },
+        {
+          "label": "mostly open",
+          "meaning": "Most roles are open to anyone."
+        },
+        {
+          "label": "some fixed roles",
+          "meaning": "Some jobs and duties are still seen as for men or for women."
+        },
+        {
+          "label": "mostly fixed",
+          "meaning": "Most roles are decided by gender."
+        },
+        {
+          "label": "strictly set",
+          "meaning": "Gender decides almost everything about a life."
+        }
+      ]
     },
     "society-mental-health": {
       "relabel": {
@@ -1106,7 +1294,33 @@
           "Supported"
         ]
       },
-      "question": "How do people look after their minds and feelings?"
+      "question": "How do people look after their minds and feelings?",
+      "ends": [
+        "Hidden",
+        "Supported"
+      ],
+      "words": [
+        {
+          "label": "kept secret",
+          "meaning": "People hide what they feel and nobody talks about it."
+        },
+        {
+          "label": "rarely talked about",
+          "meaning": "A few people get help, but most stay quiet."
+        },
+        {
+          "label": "sometimes helped",
+          "meaning": "Help exists, but not for everyone."
+        },
+        {
+          "label": "openly supported",
+          "meaning": "People talk about their feelings and get help easily."
+        },
+        {
+          "label": "cared for by all",
+          "meaning": "Looking after the mind is part of everyday life."
+        }
+      ]
     },
     "society-social-classes": {
       "relabel": {
@@ -1119,7 +1333,33 @@
           "Rigid"
         ]
       },
-      "question": "How easy is it to move between rich and poor?"
+      "question": "How easy is it to move between rich and poor?",
+      "ends": [
+        "Blurred",
+        "Rigid"
+      ],
+      "words": [
+        {
+          "label": "no real classes",
+          "meaning": "Rich and poor barely differ."
+        },
+        {
+          "label": "easy to move",
+          "meaning": "People can move up or down with effort."
+        },
+        {
+          "label": "some gaps",
+          "meaning": "Moving up is possible but hard."
+        },
+        {
+          "label": "hard to move",
+          "meaning": "Most people stay in the class they are born into."
+        },
+        {
+          "label": "locked in place",
+          "meaning": "Where you are born decides where you stay."
+        }
+      ]
     },
     "technology-post-scarcity": {
       "relabel": {
@@ -1148,103 +1388,802 @@
       "question": "How fast do people and things get around?"
     },
     "society-altruism": {
-      "question": "How much do people help each other?"
+      "question": "How much do people help each other?",
+      "ends": [
+        "Selfish",
+        "Selfless"
+      ],
+      "words": [
+        {
+          "label": "everyone for themselves",
+          "meaning": "People only look out for themselves."
+        },
+        {
+          "label": "mostly selfish",
+          "meaning": "People help others when it helps them too."
+        },
+        {
+          "label": "give and take",
+          "meaning": "People help when they can, and expect help back."
+        },
+        {
+          "label": "generous",
+          "meaning": "Most people go out of their way for others."
+        },
+        {
+          "label": "selfless",
+          "meaning": "People put others first, even strangers."
+        }
+      ]
     },
     "society-aspirations": {
-      "question": "What do people dream about?"
+      "question": "What do people dream about?",
+      "ends": [
+        "Pragmatic",
+        "Idealistic"
+      ],
+      "words": [
+        {
+          "label": "just getting by",
+          "meaning": "People dream of enough food and a safe home."
+        },
+        {
+          "label": "practical goals",
+          "meaning": "People want a good job and a steady life."
+        },
+        {
+          "label": "a bit of both",
+          "meaning": "People mix everyday goals with bigger hopes."
+        },
+        {
+          "label": "big hopes",
+          "meaning": "People dream of a better life for everyone."
+        },
+        {
+          "label": "changing the world",
+          "meaning": "People live for big ideas about how the world should be."
+        }
+      ]
     },
     "society-censorship": {
-      "question": "How much are people allowed to read, watch and hear?"
+      "question": "How much are people allowed to read, watch and hear?",
+      "ends": [
+        "Free",
+        "Controlled"
+      ],
+      "words": [
+        {
+          "label": "nothing hidden",
+          "meaning": "People can read, watch and say anything."
+        },
+        {
+          "label": "mostly open",
+          "meaning": "A few things are kept off limits."
+        },
+        {
+          "label": "some things banned",
+          "meaning": "Some books, shows and sites are blocked."
+        },
+        {
+          "label": "heavily checked",
+          "meaning": "Most news and art is checked before people see it."
+        },
+        {
+          "label": "total control",
+          "meaning": "Those in power decide everything people see and hear."
+        }
+      ]
     },
     "society-community-bonds": {
-      "question": "Who do people feel they belong to?"
+      "question": "Who do people feel they belong to?",
+      "options": {
+        "Individualist": {
+          "meaning": "People mostly live for themselves and their own goals."
+        },
+        "Clan-Based": {
+          "meaning": "People belong to their big family or clan first."
+        },
+        "Communal": {
+          "meaning": "Neighbours share work, food and decisions."
+        },
+        "Collectivist": {
+          "meaning": "People put the group or the country before themselves."
+        },
+        "Corporate": {
+          "meaning": "People belong to the company they work for."
+        }
+      }
     },
     "society-cultural-norms": {
-      "question": "How closely do people stick to tradition?"
+      "question": "How closely do people stick to tradition?",
+      "ends": [
+        "Conservative",
+        "Radical"
+      ],
+      "words": [
+        {
+          "label": "old ways",
+          "meaning": "People follow customs passed down for generations."
+        },
+        {
+          "label": "mostly traditional",
+          "meaning": "Traditions matter, with a few changes."
+        },
+        {
+          "label": "old and new",
+          "meaning": "Old and new ways live side by side."
+        },
+        {
+          "label": "open to change",
+          "meaning": "People happily try new ways of living."
+        },
+        {
+          "label": "always changing",
+          "meaning": "Customs change all the time and nothing stays fixed."
+        }
+      ]
     },
     "society-divine-focus": {
-      "question": "What do people believe about gods?"
+      "question": "What do people believe about gods?",
+      "options": {
+        "Atheistic": {
+          "meaning": "Most people do not believe in gods."
+        },
+        "Animistic": {
+          "meaning": "Spirits live in rivers, trees, animals and places."
+        },
+        "Polytheistic": {
+          "meaning": "People worship many gods."
+        },
+        "Monotheistic": {
+          "meaning": "People worship one god."
+        },
+        "Pantheistic": {
+          "meaning": "The whole universe itself is sacred."
+        }
+      }
     },
     "society-education-access": {
-      "question": "Who gets to go to school?"
+      "question": "Who gets to go to school?",
+      "ends": [
+        "Exclusive",
+        "Inclusive"
+      ],
+      "words": [
+        {
+          "label": "only the few",
+          "meaning": "Only the rich or powerful get to learn."
+        },
+        {
+          "label": "the lucky ones",
+          "meaning": "School is for those who can pay or live nearby."
+        },
+        {
+          "label": "most children",
+          "meaning": "Most children go to school, but some miss out."
+        },
+        {
+          "label": "nearly everyone",
+          "meaning": "Almost every child goes to school."
+        },
+        {
+          "label": "everyone, for life",
+          "meaning": "Anyone can learn, at any age, for free."
+        }
+      ]
     },
     "society-family-unit": {
-      "question": "What does a family look like?"
+      "question": "What does a family look like?",
+      "options": {
+        "Nuclear": {
+          "meaning": "Parents and their children live together."
+        },
+        "Extended": {
+          "meaning": "Grandparents, aunts, uncles and cousins share a home."
+        },
+        "Polyamorous": {
+          "meaning": "A household with more than two partners raising a family together."
+        },
+        "Communal": {
+          "meaning": "Children are raised by the whole community."
+        },
+        "Solitary": {
+          "meaning": "Most people live alone."
+        }
+      }
     },
     "society-healthcare-access": {
-      "question": "Who gets to see a doctor?"
+      "question": "Who gets to see a doctor?",
+      "options": {
+        "Universal": {
+          "meaning": "Everyone gets care, paid for together."
+        },
+        "Private": {
+          "meaning": "You get care if you can pay for it."
+        },
+        "Caste-Based": {
+          "meaning": "The care you get depends on the group you are born into."
+        },
+        "Charity": {
+          "meaning": "Care depends on donations and kindness."
+        },
+        "Rationed": {
+          "meaning": "There is not enough care, so it is shared out carefully."
+        }
+      }
     },
     "society-innovation": {
-      "question": "How do people feel about new ideas?"
+      "question": "How do people feel about new ideas?",
+      "options": {
+        "Forbidden": {
+          "meaning": "New ideas are banned."
+        },
+        "Regulated": {
+          "meaning": "New ideas need permission first."
+        },
+        "Encouraged": {
+          "meaning": "People are urged to invent and try things."
+        },
+        "Revered": {
+          "meaning": "Inventors are heroes and new ideas are celebrated."
+        },
+        "Disruptive": {
+          "meaning": "New ideas keep turning everything upside down."
+        }
+      }
     },
     "society-knowledge-storage": {
-      "question": "How do people keep what they know?"
+      "question": "How do people keep what they know?",
+      "options": {
+        "Oral": {
+          "meaning": "Knowledge lives in stories and songs passed on by word of mouth."
+        },
+        "Written": {
+          "meaning": "Knowledge is kept in books and papers."
+        },
+        "Digital": {
+          "meaning": "Knowledge is stored on computers and the internet."
+        },
+        "Holographic": {
+          "meaning": "Knowledge is kept as 3D light pictures you can walk around."
+        },
+        "Genetic": {
+          "meaning": "Knowledge is stored inside DNA and passed on at birth."
+        }
+      }
     },
     "society-life-expectancy": {
-      "question": "How long do people live?"
+      "question": "How long do people live?",
+      "options": {
+        "Short": {
+          "meaning": "Most people live to about 40."
+        },
+        "Moderate": {
+          "meaning": "Most people live to about 60."
+        },
+        "Long": {
+          "meaning": "Most people live past 80."
+        },
+        "Extended": {
+          "meaning": "People often live past 120."
+        },
+        "Immortal": {
+          "meaning": "People can live forever."
+        }
+      }
     },
     "society-moral-basis": {
-      "question": "Where do ideas of right and wrong come from?"
+      "question": "Where do ideas of right and wrong come from?",
+      "ends": [
+        "Objective",
+        "Subjective"
+      ],
+      "words": [
+        {
+          "label": "fixed truths",
+          "meaning": "Right and wrong are the same for everyone, always."
+        },
+        {
+          "label": "mostly fixed",
+          "meaning": "A few rules are shared by all, the rest is up to people."
+        },
+        {
+          "label": "a bit of both",
+          "meaning": "Some things are always wrong, others depend on the situation."
+        },
+        {
+          "label": "mostly personal",
+          "meaning": "Most people decide right and wrong for themselves."
+        },
+        {
+          "label": "each person decides",
+          "meaning": "Everyone has their own idea of right and wrong."
+        }
+      ]
     },
     "society-public-spaces": {
-      "question": "Who are parks and streets for?"
+      "question": "Who are parks and streets for?",
+      "options": {
+        "Controlled": {
+          "meaning": "Parks and streets are watched, with strict rules."
+        },
+        "Open": {
+          "meaning": "Anyone can use parks and streets freely."
+        },
+        "Commercialized": {
+          "meaning": "Shared spaces are full of shops and ads."
+        },
+        "Communal": {
+          "meaning": "People look after shared spaces together."
+        },
+        "Virtual": {
+          "meaning": "People mostly meet in online spaces."
+        }
+      }
     },
     "society-rebellion": {
-      "question": "How do people push back when things are unfair?"
+      "question": "How do people push back when things are unfair?",
+      "ends": [
+        "Peaceful",
+        "Revolutionary"
+      ],
+      "words": [
+        {
+          "label": "quiet protest",
+          "meaning": "People speak up, write and sign petitions."
+        },
+        {
+          "label": "peaceful marches",
+          "meaning": "People march and gather to be heard."
+        },
+        {
+          "label": "strikes and sit-ins",
+          "meaning": "People stop work and block places to force change."
+        },
+        {
+          "label": "fierce protests",
+          "meaning": "Protests get loud, angry and sometimes violent."
+        },
+        {
+          "label": "revolution",
+          "meaning": "People rise up to overthrow those in power."
+        }
+      ]
     },
     "society-reigious-tolerance": {
-      "question": "How do people treat other faiths?"
+      "question": "How do people treat other faiths?",
+      "ends": [
+        "Hostile",
+        "Inclusive"
+      ],
+      "words": [
+        {
+          "label": "openly hostile",
+          "meaning": "People of other faiths are attacked or pushed out."
+        },
+        {
+          "label": "distrustful",
+          "meaning": "Other faiths are looked on with suspicion."
+        },
+        {
+          "label": "tolerated",
+          "meaning": "Other faiths are allowed, but kept apart."
+        },
+        {
+          "label": "respected",
+          "meaning": "People of all faiths live side by side."
+        },
+        {
+          "label": "celebrated together",
+          "meaning": "People join each other's festivals and prayers."
+        }
+      ]
     },
     "society-religions-role": {
-      "question": "How much does religion shape daily life?"
+      "question": "How much does religion shape daily life?",
+      "options": {
+        "Secular": {
+          "meaning": "Religion stays out of public life."
+        },
+        "Marginal": {
+          "meaning": "Few people follow a religion."
+        },
+        "Influential": {
+          "meaning": "Religion shapes many choices and laws."
+        },
+        "Dominant": {
+          "meaning": "Religion is at the centre of most of life."
+        },
+        "Totalitarian": {
+          "meaning": "Religious leaders control everything."
+        }
+      }
     },
     "society-social-hierarchy": {
-      "question": "What decides who is at the top?"
+      "question": "What decides who is at the top?",
+      "options": {
+        "Egalitarian": {
+          "meaning": "Everyone is treated as equal."
+        },
+        "Caste-Based": {
+          "meaning": "Your place is decided by the group you are born into."
+        },
+        "Class-Based": {
+          "meaning": "Money decides who is at the top."
+        },
+        "Meritocratic": {
+          "meaning": "People rise by skill and hard work."
+        },
+        "Patriarchal": {
+          "meaning": "Men hold most of the power."
+        },
+        "Matriarchal": {
+          "meaning": "Women hold most of the power."
+        },
+        "Technology based": {
+          "meaning": "Those who control technology are at the top."
+        },
+        "Nomadic": {
+          "meaning": "People move often, and leaders are chosen along the way."
+        },
+        "Tribal": {
+          "meaning": "Tribes and their elders decide who leads."
+        },
+        "Feudal": {
+          "meaning": "Lords own the land and others work it for them."
+        }
+      }
     },
     "society-work-life-balance": {
-      "question": "How do people split their time between work and rest?"
+      "question": "How do people split their time between work and rest?",
+      "options": {
+        "Exploitative": {
+          "meaning": "People work long hours with little rest."
+        },
+        "Balanced": {
+          "meaning": "Work and free time are fairly even."
+        },
+        "Leisure-Focused": {
+          "meaning": "Most time goes to rest, play and hobbies."
+        },
+        "Fluid": {
+          "meaning": "People work when they like and rest when they like."
+        },
+        "None": {
+          "meaning": "There is no line between work and the rest of life."
+        }
+      }
     },
     "legal-ai-governance": {
-      "question": "How much say does AI have in making the rules?"
+      "question": "How much say does AI have in making the rules?",
+      "options": {
+        "None": {
+          "meaning": "AI has no role in making rules."
+        },
+        "Advisory": {
+          "meaning": "AI gives advice; people decide."
+        },
+        "Co-Governance": {
+          "meaning": "People and AI make decisions together."
+        },
+        "Absolute": {
+          "meaning": "AI makes the decisions."
+        }
+      }
     },
     "legal-assembly": {
-      "question": "Can people gather in groups?"
+      "question": "Can people gather in groups?",
+      "options": {
+        "Banned": {
+          "meaning": "People are not allowed to gather."
+        },
+        "Permitted": {
+          "meaning": "People can gather freely."
+        },
+        "Monitored": {
+          "meaning": "People can gather, but they are watched."
+        },
+        "Virtual Only": {
+          "meaning": "People can only meet online."
+        }
+      }
     },
     "legal-contracts": {
-      "question": "How do people make deals with each other?"
+      "question": "How do people make deals with each other?",
+      "ends": [
+        "Informal",
+        "Binding"
+      ],
+      "words": [
+        {
+          "label": "a handshake",
+          "meaning": "A deal is just a nod and a handshake."
+        },
+        {
+          "label": "a promise",
+          "meaning": "People keep their word, mostly."
+        },
+        {
+          "label": "written down",
+          "meaning": "Deals are written so both sides remember."
+        },
+        {
+          "label": "signed and stamped",
+          "meaning": "Deals are signed and checked by officials."
+        },
+        {
+          "label": "locked in by law",
+          "meaning": "Breaking a deal brings heavy penalties."
+        }
+      ]
     },
     "legal-dispute-resolution": {
-      "question": "How are fights and arguments settled?"
+      "question": "How are fights and arguments settled?",
+      "ends": [
+        "Barbaric",
+        "Rational"
+      ],
+      "words": [
+        {
+          "label": "by force",
+          "meaning": "The strongest side wins."
+        },
+        {
+          "label": "by threats",
+          "meaning": "Fear and threats settle most fights."
+        },
+        {
+          "label": "by elders",
+          "meaning": "Respected elders decide."
+        },
+        {
+          "label": "by talking",
+          "meaning": "Both sides talk until they agree."
+        },
+        {
+          "label": "by fair rules",
+          "meaning": "Clear rules and a fair hearing decide."
+        }
+      ]
     },
     "legal-enforcement-bodies": {
-      "question": "Who makes sure people follow the law?"
+      "question": "Who makes sure people follow the law?",
+      "options": {
+        "None": {
+          "meaning": "Nobody enforces the law."
+        },
+        "Community Watch": {
+          "meaning": "Neighbours keep an eye out for each other."
+        },
+        "Police": {
+          "meaning": "Police officers keep order."
+        },
+        "Secret Police": {
+          "meaning": "Hidden agents watch and arrest people."
+        },
+        "Corporate Militias": {
+          "meaning": "Company guards enforce the rules."
+        },
+        "AI Drones": {
+          "meaning": "Flying machines patrol and enforce the law."
+        }
+      }
     },
     "legal-genetic-laws": {
-      "question": "What are the rules about changing genes?"
+      "question": "What are the rules about changing genes?",
+      "options": {
+        "Banned Editing": {
+          "meaning": "Changing genes is against the law."
+        },
+        "Regulated": {
+          "meaning": "Changing genes is allowed, with strict rules."
+        },
+        "Eugenics": {
+          "meaning": "The law pushes people to change genes to make \"better\" people."
+        },
+        "Species Design": {
+          "meaning": "People can design new kinds of living things."
+        },
+        "Post-Human Rights": {
+          "meaning": "People changed by their genes have rights of their own."
+        }
+      }
     },
     "legal-legal-philosophy": {
-      "question": "What is justice mostly for?"
+      "question": "What is justice mostly for?",
+      "options": {
+        "Stable": {
+          "meaning": "Keeping order and things as they are."
+        },
+        "Retributive": {
+          "meaning": "Punishing people for what they did."
+        },
+        "Restorative": {
+          "meaning": "Repairing harm and making things right."
+        },
+        "Utalitarian": {
+          "meaning": "Doing whatever helps the most people."
+        },
+        "Libertarian": {
+          "meaning": "Protecting each person's freedom."
+        },
+        "Authoritarian": {
+          "meaning": "Making sure people obey those in charge."
+        }
+      }
     },
     "legal-moral-basis": {
-      "question": "Are the laws fixed, or do they change with the times?"
+      "question": "Are the laws fixed, or do they change with the times?",
+      "ends": [
+        "Dogmatic",
+        "Pragmatic"
+      ],
+      "words": [
+        {
+          "label": "never change",
+          "meaning": "Laws are fixed forever."
+        },
+        {
+          "label": "rarely change",
+          "meaning": "Laws change only after a long struggle."
+        },
+        {
+          "label": "sometimes change",
+          "meaning": "Laws are updated now and then."
+        },
+        {
+          "label": "often adapt",
+          "meaning": "Laws change as people's needs change."
+        },
+        {
+          "label": "change as needed",
+          "meaning": "Laws change whenever something works better."
+        }
+      ]
     },
     "legal-movement": {
-      "question": "Can people travel wherever they want?"
+      "question": "Can people travel wherever they want?",
+      "options": {
+        "Restricted": {
+          "meaning": "People need permission to travel."
+        },
+        "Monitored": {
+          "meaning": "People can travel, but they are tracked."
+        },
+        "Free": {
+          "meaning": "People can go wherever they like."
+        },
+        "AI-Guided": {
+          "meaning": "AI plans where and when people travel."
+        }
+      }
     },
     "legal-penalties": {
-      "question": "What happens to people who break the law?"
+      "question": "What happens to people who break the law?",
+      "options": {
+        "Fines": {
+          "meaning": "Paying money."
+        },
+        "Corporal": {
+          "meaning": "Physical punishment."
+        },
+        "Imprisonment": {
+          "meaning": "Time in prison."
+        },
+        "Exile": {
+          "meaning": "Being sent away from home for good."
+        },
+        "Rehabilitation": {
+          "meaning": "Help to change and come back."
+        },
+        "Mind-Wiping": {
+          "meaning": "Having memories erased."
+        },
+        "Genetic Reprogramming": {
+          "meaning": "Having genes changed to change how you behave."
+        }
+      }
     },
     "legal-prisons": {
-      "question": "What are prisons like?"
+      "question": "What are prisons like?",
+      "ends": [
+        "Rehabilitative",
+        "Torturous"
+      ],
+      "words": [
+        {
+          "label": "places to heal",
+          "meaning": "Prisons help people change and return home."
+        },
+        {
+          "label": "places to learn",
+          "meaning": "Prisoners study and learn skills."
+        },
+        {
+          "label": "plain and strict",
+          "meaning": "Prisons are basic, with strict rules."
+        },
+        {
+          "label": "harsh",
+          "meaning": "Life inside is hard and cruel."
+        },
+        {
+          "label": "cruel",
+          "meaning": "Prisons are built to make people suffer."
+        }
+      ]
     },
     "legal-source-of-law": {
-      "question": "Where do the rules come from?"
+      "question": "Where do the rules come from?",
+      "options": {
+        "Divine": {
+          "meaning": "Rules come from gods or holy books."
+        },
+        "Customary": {
+          "meaning": "Rules come from long-held customs."
+        },
+        "Statutory": {
+          "meaning": "Rules are written by lawmakers."
+        },
+        "Precedent": {
+          "meaning": "Rules come from past court decisions."
+        },
+        "Corporate": {
+          "meaning": "Companies write the rules."
+        },
+        "AI-Generated": {
+          "meaning": "AI writes the rules."
+        }
+      }
     },
     "legal-trials": {
-      "question": "Who decides if someone is guilty?"
+      "question": "Who decides if someone is guilty?",
+      "options": {
+        "Mob Justice": {
+          "meaning": "A crowd decides, often in anger."
+        },
+        "Jury": {
+          "meaning": "A group of ordinary people decides together."
+        },
+        "Judge": {
+          "meaning": "A trained judge decides."
+        },
+        "AI Arbiter": {
+          "meaning": "An AI weighs the evidence and decides."
+        },
+        "Public Vote": {
+          "meaning": "Everyone votes on the verdict."
+        }
+      }
     },
     "legal-use-of-force": {
-      "question": "How rough are the people who enforce the law?"
+      "question": "How rough are the people who enforce the law?",
+      "ends": [
+        "Restrained",
+        "Brutal"
+      ],
+      "words": [
+        {
+          "label": "gentle",
+          "meaning": "Enforcers talk first and rarely touch anyone."
+        },
+        {
+          "label": "careful",
+          "meaning": "Force is used only when there is no other way."
+        },
+        {
+          "label": "firm",
+          "meaning": "Enforcers use force when they think they need to."
+        },
+        {
+          "label": "rough",
+          "meaning": "Enforcers are quick to push, hit and arrest."
+        },
+        {
+          "label": "brutal",
+          "meaning": "Enforcers hurt people freely."
+        }
+      ]
     },
     "politics-civic-engagement": {
       "question": "How much do people take part in politics?"

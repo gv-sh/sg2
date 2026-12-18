@@ -15,6 +15,7 @@ import { useDarkMode } from '../../shared/components/user/archive/ArchiveCone.js
 import { START_YEAR, END_YEAR, yearToT, tToYear, decadeOf } from '../../shared/components/user/archive/timeline.js';
 import BlockCard, { Pills, Picked } from './create/BlockCard.jsx';
 import WordSlider from './create/WordSlider.jsx';
+import SimpleDeck from './create/SimpleDeck.jsx';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
   sortLayers, TELLING_ID, LAYER_THEME, NEUTRAL_DOT, layerLine, blockLine,
@@ -31,6 +32,7 @@ const SCRATCH_KEY = 'specgen-start-from-scratch';
 
 const randomYear = () => START_YEAR + 1 + Math.floor(Math.random() * (END_YEAR - START_YEAR));
 const YEAR_KEY = 'specgen-draft-year';
+const MODE_KEY = 'specgen-create-mode';
 
 const Dice = (props) => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
@@ -52,7 +54,7 @@ const RollButton = ({ onClick, big = false, label = 'Roll again' }) => (
 );
 
 // ---------- Title: "Make a future in 2085" with the timeline ----------
-const YearTitle = ({ year, setYear, archive, onShowTour }) => {
+const YearTitle = ({ year, setYear, archive, onShowTour, mode, setMode }) => {
   const decade = decadeOf(year);
   const inDecade = archive.filter((s) => s.year >= decade && s.year < decade + 10).length;
   const away = year - START_YEAR;
@@ -74,6 +76,7 @@ const YearTitle = ({ year, setYear, archive, onShowTour }) => {
           )}
         </div>
       </div>
+      <div className="md:flex-1" data-tour="year-timeline">
       <DensityTimeline
         stories={archive}
         position={yearToT(year)}
@@ -82,8 +85,22 @@ const YearTitle = ({ year, setYear, archive, onShowTour }) => {
         onScrub={(t) => setYear(Math.max(START_YEAR, tToYear(t)))}
         onStep={(d) => setYear((y) => (d === 'home' ? START_YEAR : d === 'end' ? END_YEAR : Math.min(END_YEAR, Math.max(START_YEAR, y + d))))}
         compact
-        className="md:flex-1"
       />
+      </div>
+      <div className="hidden shrink-0 items-center rounded-full border p-[3px] text-[13px] md:inline-flex" role="radiogroup" aria-label="Create mode" data-tour="mode-switch">
+        {[['simple', 'Simple'], ['advanced', 'Advanced']].map(([id, name]) => (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={mode === id}
+            onClick={() => setMode(id)}
+            className={`h-[30px] rounded-full px-3.5 transition-colors ${mode === id ? 'bg-foreground font-semibold text-background' : 'text-muted-foreground hover:text-foreground'}`}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
       <button
         type="button"
         onClick={onShowTour}
@@ -184,6 +201,13 @@ const CreateStoryPage = ({ selectedParameters, setSelectedParameters, onNavigate
   const [rolled, setRolled] = useState(false);
   const [toldOpen, setToldOpen] = useState(false);
   const [error, setError] = useState(null);
+  const [mode, setModeState] = useState(() => {
+    try { return sessionStorage.getItem(MODE_KEY) === 'advanced' ? 'advanced' : 'simple'; } catch { return 'simple'; }
+  });
+  const setMode = useCallback((m) => {
+    setModeState(m);
+    try { sessionStorage.setItem(MODE_KEY, m); } catch { /* storage may be off */ }
+  }, []);
   const [year, setYearState] = useState(() => {
     const saved = Number(sessionStorage.getItem(YEAR_KEY));
     return saved >= START_YEAR && saved <= END_YEAR ? saved : randomYear();
@@ -219,6 +243,7 @@ const CreateStoryPage = ({ selectedParameters, setSelectedParameters, onNavigate
     Object.values(m).forEach((list) => list.sort((a, b) => (b.question ? 1 : 0) - (a.question ? 1 : 0) || a.name.localeCompare(b.name)));
     return m;
   }, [params]);
+  const tone = useMemo(() => (byLayer[TELLING_ID] || []).find((p) => p.id.endsWith('tone-mood')) || null, [byLayer]);
   const telling = useMemo(
     () => TELLING.map((end) => (byLayer[TELLING_ID] || []).find((p) => p.id.endsWith(end))).filter(Boolean),
     [byLayer]
@@ -260,9 +285,9 @@ const CreateStoryPage = ({ selectedParameters, setSelectedParameters, onNavigate
     if (!layers.length || !params.length) return;
     let scratch = false;
     try { scratch = sessionStorage.getItem(SCRATCH_KEY) === '1'; } catch { /* ignore */ }
-    if (!scratch && selectedParameters.length === 0) rollWorld();
-    // only once the building blocks have loaded
-  }, [layers.length, params.length]);
+    if (mode === 'advanced' && !scratch && selectedParameters.length === 0) rollWorld();
+    // only once the building blocks have loaded, and only in Advanced
+  }, [layers.length, params.length, mode]);
 
   const startFromScratch = () => {
     setSelectedParameters((prev) => prev.filter((p) => p.category_id === TELLING_ID));
@@ -306,8 +331,20 @@ const CreateStoryPage = ({ selectedParameters, setSelectedParameters, onNavigate
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto md:overflow-hidden">
-      <YearTitle year={year} setYear={setYear} archive={archive} onShowTour={onShowTour} />
+      <YearTitle year={year} setYear={setYear} archive={archive} onShowTour={onShowTour} mode={mode} setMode={setMode} />
 
+      {mode === 'simple' ? (
+        <div className="md:min-h-0 md:flex-1 md:overflow-y-auto">
+          <SimpleDeck
+            layers={layers}
+            byLayer={byLayer}
+            tone={tone}
+            dotFor={dotFor}
+            onSelection={setSelectedParameters}
+            onWrite={() => onNavigateToGenerate(year)}
+          />
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:min-h-0 md:flex-1 md:grid-cols-[15rem_18rem_1fr] lg:grid-cols-[16rem_19rem_1fr]">
         {/* Layers */}
         <div className="border-b py-5 md:min-h-0 md:overflow-y-auto md:border-b-0 md:pr-6" data-tour="categories-panel">
@@ -436,6 +473,7 @@ const CreateStoryPage = ({ selectedParameters, setSelectedParameters, onNavigate
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };

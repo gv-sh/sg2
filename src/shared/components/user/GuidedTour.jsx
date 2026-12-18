@@ -8,8 +8,62 @@ const GuidedTour = ({ onClose }) => {
   const [isVisible, setIsVisible] = useState(true);
   
   
+  // Simple mode (the card deck) has its own, shorter tour
+  const [simple] = useState(() => typeof document !== 'undefined' && !!document.querySelector('[data-tour="simple-hand"]'));
+  const simpleSteps = [
+    {
+      title: "Welcome",
+      content: "Build a future with a hand of cards. Each card asks one question about the world. Answer six, and the AI writes a story set there.",
+      position: "center",
+      icon: <Sparkles className="h-4 w-4 text-primary" />,
+      target: null
+    },
+    {
+      title: "The year",
+      content: "Pick when your story happens. Drag along the line, or click a year.",
+      position: "bottom",
+      icon: <ZoomIn className="h-4 w-4 text-primary" />,
+      target: '[data-tour="year-timeline"]'
+    },
+    {
+      title: "Your hand",
+      content: "One card from each layer: environment, society, economics, politics, law and technology. Deal them to start.",
+      position: "bottom",
+      icon: <Layers className="h-4 w-4 text-primary" />,
+      target: '[data-tour="simple-hand"]'
+    },
+    {
+      title: "A card",
+      content: "Pick an answer to see what it means, then keep it. Don't like the question? Shuffle for another card from the same layer.",
+      position: "bottom",
+      icon: <Boxes className="h-4 w-4 text-primary" />,
+      target: ['[data-tour="simple-card"]', '[data-tour="simple-hand"]']
+    },
+    {
+      title: "More cards",
+      content: "Want more detail? Add up to three extra cards from any layer.",
+      position: "bottom",
+      icon: <Dices className="h-4 w-4 text-primary" />,
+      target: '[data-tour="deal-more"]'
+    },
+    {
+      title: "Write my story",
+      content: "Choose how the story should feel, then write it. Any card you haven't answered is left for the story to decide.",
+      position: "top",
+      icon: <BookOpen className="h-4 w-4 text-primary" />,
+      target: ['[data-tour="simple-write"]', '[data-tour="deal-more"]']
+    },
+    {
+      title: "Simple or Advanced",
+      content: "Want every building block? Switch to Advanced.",
+      position: "bottom",
+      icon: <Settings2 className="h-4 w-4 text-primary" />,
+      target: '[data-tour="mode-switch"]'
+    }
+  ];
+
   // Define tour steps with icons and targets
-  const steps = [
+  const advancedSteps = [
     {
       title: "Welcome",
       content: "A space where your choices shape the future. Pick a year, build a world from its building blocks, and the AI will weave them into a speculative story set there.",
@@ -60,6 +114,13 @@ const GuidedTour = ({ onClose }) => {
       target: '[data-tour="generate-button"]' // Generate button specifically
     }
   ];
+  const steps = simple ? simpleSteps : advancedSteps;
+  // A step may name several places to point at; use the first one on the page
+  const targetOf = (step) => {
+    const t = step.target;
+    if (!Array.isArray(t)) return t;
+    return t.find((sel) => document.querySelector(sel)) || null;
+  };
   
   // Reset state when opened
   useEffect(() => {
@@ -94,7 +155,7 @@ const GuidedTour = ({ onClose }) => {
     <>
       {/* Tour highlight overlay */}
       <TourHighlight 
-        target={steps[currentStep].target} 
+        target={targetOf(steps[currentStep])} 
         isVisible={isVisible}
       />
       

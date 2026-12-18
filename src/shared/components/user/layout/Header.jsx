@@ -1,6 +1,6 @@
 // src/components/layout/Header.jsx
 import React, { useEffect, useState } from 'react';
-import { Sliders, Home, Info, Library, HelpCircle, Menu, X } from 'lucide-react';
+import { Sliders, Home, Info, Library, Menu, X } from 'lucide-react';
 import { Tooltip } from '../../ui';
 import { Link, useLocation } from 'react-router-dom';
 import { cn } from '../../../lib/utils';
@@ -90,23 +90,6 @@ const Header = ({ onShowTour }) => {
             </Tooltip>
           ))}
           
-          {/* Help/Tour Button */}
-          <Tooltip content="Take a guided tour" position="bottom">
-            <button
-              onClick={onShowTour}
-              className={cn(
-                "flex items-center px-3 py-2 text-sm font-medium transition-colors",
-                "hover:bg-accent hover:text-accent-foreground",
-                "focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
-                "text-muted-foreground"
-              )}
-            >
-              <span className="flex items-center">
-                <HelpCircle className="h-4 w-4" />
-                <span className="ml-2 hidden sm:inline">Help</span>
-              </span>
-            </button>
-          </Tooltip>
         </nav>
       </div>
     </header>

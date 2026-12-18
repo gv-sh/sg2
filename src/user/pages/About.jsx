@@ -25,8 +25,8 @@ const CREDITS = [
     role: 'Commissioned by',
     name: 'QLO',
     text: 'A visionary space dedicated to crafting a sustainable future. Drawing on nature and play, it brings together youth, educators, leaders, policymakers, industry, funders and communities to reimagine, experiment with and co-create regenerative models for tomorrow.',
-    url: 'https://questlearningobservatory.org',
-    link: 'questlearningobservatory.org',
+    url: 'https://qloblr.in/',
+    link: 'qloblr.in',
     logo: { light: '/QLO_logo_color.png', dark: '/QLO_logo_white.png', alt: 'Quest Learning Observatory', className: 'h-12' }
   },
   {
@@ -35,7 +35,7 @@ const CREDITS = [
     text: 'An artist whose practice critically explores how technology shapes public life, perception and imagination. His installations invite audiences to pause and reflect on their relationship with technological systems. He leads a Bangalore-based studio creating large-scale interactive, kinetic, light and AI-driven installations.',
     url: 'https://www.debanshubhaumik.com',
     link: 'debanshubhaumik.com',
-    logo: { light: '/credits/debanshu-bhaumik.png', invertInDark: true, alt: 'Debanshu Bhaumik', className: 'h-12' }
+    logo: { light: '/credits/debanshu-bhaumik-name.png', invertInDark: true, alt: 'Debanshu Bhaumik', className: 'h-11' }
   },
   {
     role: 'Developed with',
@@ -161,7 +161,6 @@ const About = () => {
                   <img src={c.logo.light} alt={c.logo.alt} className={`${c.logo.className} w-auto object-contain ${c.logo.invertInDark ? 'dark:invert' : ''}`} />
                 )}
               </div>
-              <span className="text-xl font-bold">{c.name}</span>
               <span className="text-sm leading-relaxed text-muted-foreground">{c.text}</span>
               <a href={c.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-primary underline underline-offset-4">
                 {c.link} <ArrowUpRight className="h-3.5 w-3.5" />

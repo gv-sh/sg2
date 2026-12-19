@@ -1372,7 +1372,33 @@
           "Plentiful"
         ]
       },
-      "question": "Is there enough of everything for everyone?"
+      "question": "Is there enough of everything for everyone?",
+      "ends": [
+        "Scarce",
+        "Plentiful"
+      ],
+      "words": [
+        {
+          "label": "almost nothing",
+          "meaning": "Food, water and power are hard to find."
+        },
+        {
+          "label": "not enough",
+          "meaning": "Many people go without."
+        },
+        {
+          "label": "just enough",
+          "meaning": "Most people have what they need."
+        },
+        {
+          "label": "plenty",
+          "meaning": "There is more than enough for most."
+        },
+        {
+          "label": "endless",
+          "meaning": "Everything anyone needs is free and unlimited."
+        }
+      ]
     },
     "technology-transportation": {
       "relabel": {
@@ -1385,7 +1411,33 @@
           "Fast"
         ]
       },
-      "question": "How fast do people and things get around?"
+      "question": "How fast do people and things get around?",
+      "ends": [
+        "Slow",
+        "Fast"
+      ],
+      "words": [
+        {
+          "label": "on foot",
+          "meaning": "People walk or ride animals."
+        },
+        {
+          "label": "slow wheels",
+          "meaning": "Carts, bicycles and old buses."
+        },
+        {
+          "label": "cars and trains",
+          "meaning": "Roads and railways link most places."
+        },
+        {
+          "label": "high-speed",
+          "meaning": "Fast trains and planes cross countries in hours."
+        },
+        {
+          "label": "instant",
+          "meaning": "People and things arrive almost instantly."
+        }
+      ]
     },
     "society-altruism": {
       "question": "How much do people help each other?",
@@ -2186,43 +2238,306 @@
       ]
     },
     "politics-civic-engagement": {
-      "question": "How much do people take part in politics?"
+      "question": "How much do people take part in politics?",
+      "options": {
+        "Apathetic": {
+          "meaning": "Most people do not care about politics."
+        },
+        "Moderate": {
+          "meaning": "People vote and follow the news now and then."
+        },
+        "Activist": {
+          "meaning": "Many people campaign, protest and get involved."
+        },
+        "Revolutionary": {
+          "meaning": "People are ready to tear the system down."
+        }
+      }
     },
     "politics-diplomatic-stance": {
-      "question": "How does your world get along with other places?"
+      "question": "How does your world get along with other places?",
+      "ends": [
+        "Cooperative",
+        "Hostile"
+      ],
+      "words": [
+        {
+          "label": "close friends",
+          "meaning": "Places work and trade together like partners."
+        },
+        {
+          "label": "friendly",
+          "meaning": "Places get along and help each other."
+        },
+        {
+          "label": "cautious",
+          "meaning": "Places trade but keep an eye on each other."
+        },
+        {
+          "label": "tense",
+          "meaning": "Arguments and threats are common."
+        },
+        {
+          "label": "at war",
+          "meaning": "Places fight each other."
+        }
+      ]
     },
     "politics-legitimacy-source": {
-      "question": "Why do people follow their leaders?"
+      "question": "Why do people follow their leaders?",
+      "ends": [
+        "Traditional",
+        "Charismatic"
+      ],
+      "words": [
+        {
+          "label": "it has always been so",
+          "meaning": "Leaders rule because their families always have."
+        },
+        {
+          "label": "custom and law",
+          "meaning": "Leaders rule by old rules everyone accepts."
+        },
+        {
+          "label": "a bit of both",
+          "meaning": "Leaders need tradition and the people's trust."
+        },
+        {
+          "label": "popular leaders",
+          "meaning": "People follow leaders they admire."
+        },
+        {
+          "label": "one magnetic leader",
+          "meaning": "People follow one leader they love, whatever the rules say."
+        }
+      ]
     },
     "politics-power-distribution": {
-      "question": "Is power held in one place or spread out?"
+      "question": "Is power held in one place or spread out?",
+      "ends": [
+        "Centralized",
+        "Fragmented"
+      ],
+      "words": [
+        {
+          "label": "one centre",
+          "meaning": "A single government decides everything."
+        },
+        {
+          "label": "mostly central",
+          "meaning": "The centre decides most things, regions a few."
+        },
+        {
+          "label": "shared",
+          "meaning": "Power is split between the centre and regions."
+        },
+        {
+          "label": "mostly local",
+          "meaning": "Towns and regions decide most things."
+        },
+        {
+          "label": "scattered",
+          "meaning": "Power is split into many small groups."
+        }
+      ]
     },
     "politics-social-values": {
-      "question": "Does your world hold on to old ways or try new ones?"
+      "question": "Does your world hold on to old ways or try new ones?",
+      "ends": [
+        "Traditional",
+        "Progressive"
+      ],
+      "words": [
+        {
+          "label": "old ways first",
+          "meaning": "People hold on tightly to how things were."
+        },
+        {
+          "label": "mostly traditional",
+          "meaning": "People change slowly and carefully."
+        },
+        {
+          "label": "a mix",
+          "meaning": "Old values and new ideas sit side by side."
+        },
+        {
+          "label": "mostly progressive",
+          "meaning": "People are keen to try new ways."
+        },
+        {
+          "label": "always new",
+          "meaning": "People keep reinventing how to live."
+        }
+      ]
     },
     "politics-voting-rights": {
-      "question": "Who gets to vote?"
+      "question": "Who gets to vote?",
+      "options": {
+        "Restricted": {
+          "meaning": "Only a few people, like the rich or powerful, can vote."
+        },
+        "Limited": {
+          "meaning": "Some groups are kept from voting."
+        },
+        "Universal": {
+          "meaning": "Every adult can vote."
+        },
+        "Compulsory": {
+          "meaning": "Every adult must vote."
+        }
+      }
     },
     "technology-ai-rights": {
-      "question": "Does AI have rights?"
+      "question": "Does AI have rights?",
+      "options": {
+        "None": {
+          "meaning": "AI is just a tool, with no rights."
+        },
+        "Limited": {
+          "meaning": "AI has a few protections, like animals do."
+        },
+        "Citizen": {
+          "meaning": "AI has the same rights as people."
+        },
+        "Sovereign": {
+          "meaning": "AI governs itself, with its own laws."
+        }
+      }
     },
     "technology-communication": {
-      "question": "How do people talk across distances?"
+      "question": "How do people talk across distances?",
+      "options": {
+        "Oral": {
+          "meaning": "People talk face to face or send messengers."
+        },
+        "Written": {
+          "meaning": "People send letters and notes."
+        },
+        "Digital": {
+          "meaning": "People use phones, messages and video calls."
+        },
+        "Neural": {
+          "meaning": "People send thoughts straight from mind to mind."
+        },
+        "Quantum-Linked": {
+          "meaning": "Messages arrive instantly, even across space."
+        }
+      }
     },
     "technology-cybernetic-mods": {
-      "question": "Do people put machines in their bodies?"
+      "question": "Do people put machines in their bodies?",
+      "options": {
+        "None": {
+          "meaning": "Bodies stay fully human."
+        },
+        "Wearables": {
+          "meaning": "People wear smart glasses, watches and suits."
+        },
+        "Implants": {
+          "meaning": "Small devices are placed inside the body."
+        },
+        "Neural": {
+          "meaning": "Chips connect straight to the brain."
+        },
+        "Full Cyborg": {
+          "meaning": "People are part human, part machine."
+        }
+      }
     },
     "technology-data-privacy": {
-      "question": "Who can see your personal information?"
+      "question": "Who can see your personal information?",
+      "options": {
+        "None": {
+          "meaning": "Anyone can see anything about you."
+        },
+        "Corporate-Monitored": {
+          "meaning": "Companies collect and use everything you do."
+        },
+        "Regulated": {
+          "meaning": "Laws limit who can use your data."
+        },
+        "Voluntary": {
+          "meaning": "You choose what to share."
+        },
+        "Absolute": {
+          "meaning": "Your data belongs only to you."
+        },
+        "Decentralized": {
+          "meaning": "Data is spread out so no one group controls it."
+        }
+      }
     },
     "technology-genetic-editing": {
-      "question": "What do people use gene editing for?"
+      "question": "What do people use gene editing for?",
+      "options": {
+        "Banned": {
+          "meaning": "Nobody is allowed to change genes."
+        },
+        "Therapeutic": {
+          "meaning": "Genes are changed only to cure illness."
+        },
+        "Enhancement": {
+          "meaning": "People change genes to be stronger or smarter."
+        },
+        "Speciation": {
+          "meaning": "People create new kinds of humans."
+        },
+        "De-Extinction": {
+          "meaning": "Lost animals are brought back to life."
+        },
+        "Transcendence": {
+          "meaning": "People change so much they are no longer human."
+        }
+      }
     },
     "technology-technology-adoption": {
-      "question": "How advanced is the technology?"
+      "question": "How advanced is the technology?",
+      "options": {
+        "Pre-Industrial": {
+          "meaning": "No factories or machines; work is done by hand."
+        },
+        "Industrial": {
+          "meaning": "Factories, trains and engines."
+        },
+        "Digital": {
+          "meaning": "Computers, phones and the internet."
+        },
+        "Nanotech": {
+          "meaning": "Tiny machines build and repair things."
+        },
+        "Quantum": {
+          "meaning": "Super-powerful quantum computers."
+        },
+        "Post-Scarcity": {
+          "meaning": "Machines make everything anyone needs."
+        },
+        "Singularity": {
+          "meaning": "Machines grow smarter than people."
+        }
+      }
     },
     "technology-time-manipulation": {
-      "question": "Can people change time?"
+      "question": "Can people change time?",
+      "options": {
+        "None": {
+          "meaning": "Time works as it always has."
+        },
+        "Prediction": {
+          "meaning": "People can see what is likely to happen next."
+        },
+        "Slowing": {
+          "meaning": "People can slow time down."
+        },
+        "Speeding": {
+          "meaning": "People can speed time up."
+        },
+        "Travel": {
+          "meaning": "People can travel to the past or future."
+        },
+        "Erasing": {
+          "meaning": "People can undo what has happened."
+        }
+      }
     }
   }
 }

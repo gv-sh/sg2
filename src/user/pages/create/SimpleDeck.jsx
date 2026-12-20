@@ -501,8 +501,6 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite, year 
       </div>
 
       {/* Floating actions, bottom right: deal another card (left), write my story (right) */}
-      {/* the page fades out under the floating buttons so cards never sit hard behind them */}
-      {hand.length > 0 && <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-48" style={{ background: 'linear-gradient(180deg, hsl(var(--background) / 0) 0%, hsl(var(--background) / 0.85) 55%, hsl(var(--background)) 100%)' }} />}
       {hand.length > 0 && (
         <div className="fixed bottom-16 right-6 z-40 flex items-center gap-3 md:right-10">
           {extras < MAX_EXTRA && (

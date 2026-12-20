@@ -17,6 +17,55 @@ import {
   optionsOf, optionValue, sliderWords, wordValue, valueWord, valueMeaning, blockLine, sample, rangeOf, nearestWord
 } from './blocks.js';
 
+// One continuous outline for a panel that sits above a button and wraps it:
+// the panel, a rounded inside corner, then a tab around the button.
+// side: 'right' when the tab is at the panel's right end, 'left' when at its left end.
+function useJoinedOutline(open, panelRef, wrapRef, side = 'right') {
+  const [d, setD] = useState('');
+  useLayoutEffect(() => {
+    if (!open) { setD(''); return undefined; }
+    const build = () => {
+      const pn = panelRef.current, wr = wrapRef.current;
+      if (!pn || !wr) return;
+      const H = wr.offsetHeight, Wd = wr.offsetWidth, h = 1; // h: half the stroke
+      const L = pn.offsetLeft + h, T = pn.offsetTop + h, R = pn.offsetLeft + pn.offsetWidth - h;
+      const Pb = pn.offsetTop + pn.offsetHeight - h;
+      const X = -8 + h, B = H + 8 - h;
+      const r = 24, rb = 28, ri = 14;
+      if (side === 'left') {
+        const X1 = Wd + 8 - h; // tab right
+        setD([
+          `M${L + r},${T}H${R - r}A${r},${r} 0 0 1 ${R},${T + r}`,
+          `V${Pb - r}A${r},${r} 0 0 1 ${R - r},${Pb}`,
+          `H${X1 + ri}A${ri},${ri} 0 0 0 ${X1},${Pb + ri}`,
+          `V${B - rb}A${rb},${rb} 0 0 1 ${X1 - rb},${B}`,
+          `H${X + rb}A${rb},${rb} 0 0 1 ${X},${B - rb}V${T + r}A${r},${r} 0 0 1 ${L + r},${T}Z`,
+        ].join(''));
+        return;
+      }
+      setD([
+        `M${L + r},${T}H${R - r}A${r},${r} 0 0 1 ${R},${T + r}`,
+        `V${B - rb}A${rb},${rb} 0 0 1 ${R - rb},${B}`,
+        `H${X + rb}A${rb},${rb} 0 0 1 ${X},${B - rb}`,
+        `V${Pb + ri}A${ri},${ri} 0 0 0 ${X - ri},${Pb}`,
+        `H${L + r}A${r},${r} 0 0 1 ${L},${Pb - r}V${T + r}A${r},${r} 0 0 1 ${L + r},${T}Z`,
+      ].join(''));
+    };
+    build();
+    const ro = new ResizeObserver(build);
+    if (panelRef.current) ro.observe(panelRef.current);
+    if (wrapRef.current) ro.observe(wrapRef.current);
+    return () => ro.disconnect();
+  }, [open, panelRef, wrapRef, side]);
+  return d;
+}
+
+const JoinedOutline = ({ d }) => (
+  <svg aria-hidden="true" className="write-panel pointer-events-none absolute left-0 top-0 h-px w-px overflow-visible">
+    <path d={d} fill="hsl(var(--card))" stroke="hsl(var(--primary))" strokeWidth="2" style={{ filter: 'drop-shadow(0 20px 40px rgba(0,0,0,.5))' }} />
+  </svg>
+);
+
 const SIX = 6;
 const MIN_TO_WRITE = 3; // cards that must be answered before the story can be written
 const MAX_EXTRA = 3;
@@ -142,33 +191,10 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite, year 
   const needTimer = useRef(null);
   const panelRef = useRef(null);
   const writeWrapRef = useRef(null);
-  const [outline, setOutline] = useState('');
-  useLayoutEffect(() => {
-    if (!writing) { setOutline(''); return undefined; }
-    const build = () => {
-      const pn = panelRef.current, wr = writeWrapRef.current;
-      if (!pn || !wr) return;
-      const W = wr.offsetWidth, H = wr.offsetHeight;
-      const h = 1; // half the stroke, so the line sits inside the edges
-      const L = pn.offsetLeft + h, T = pn.offsetTop + h, R = pn.offsetLeft + pn.offsetWidth - h;
-      const Pb = pn.offsetTop + pn.offsetHeight - h; // panel bottom
-      const X = -8 + h, B = H + 8 - h; // tab left and bottom
-      const r = 24, rb = 28, ri = 14;
-      setOutline([
-        `M${L + r},${T}H${R - r}A${r},${r} 0 0 1 ${R},${T + r}`,
-        `V${B - rb}A${rb},${rb} 0 0 1 ${R - rb},${B}`,
-        `H${X + rb}A${rb},${rb} 0 0 1 ${X},${B - rb}`,
-        `V${Pb + ri}A${ri},${ri} 0 0 0 ${X - ri},${Pb}`,
-        `H${L + r}A${r},${r} 0 0 1 ${L},${Pb - r}V${T + r}A${r},${r} 0 0 1 ${L + r},${T}Z`,
-      ].join(''));
-      void W;
-    };
-    build();
-    const ro = new ResizeObserver(build);
-    if (panelRef.current) ro.observe(panelRef.current);
-    if (writeWrapRef.current) ro.observe(writeWrapRef.current);
-    return () => ro.disconnect();
-  }, [writing]);
+  const outline = useJoinedOutline(writing, panelRef, writeWrapRef);
+  const menuRef = useRef(null);
+  const dealWrapRef = useRef(null);
+  const menuOutline = useJoinedOutline(menu, menuRef, dealWrapRef, 'left');
   const advanceTimer = useRef(null);
   const gridRef = useRef(null);
   const cellRefs = useRef({});
@@ -480,24 +506,28 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite, year 
       {hand.length > 0 && (
         <div className="fixed bottom-16 right-6 z-40 flex items-center gap-3 md:right-10">
           {extras < MAX_EXTRA && (
-            <div className="relative" data-tour="deal-more">
+            <div ref={dealWrapRef} className="relative" data-tour="deal-more">
+              {menu && menuOutline && <JoinedOutline d={menuOutline} />}
               {menu && (
-                <div className="absolute bottom-14 right-0 w-60 rounded-xl border-2 border-primary bg-card p-2 shadow-2xl">
+                <div ref={menuRef} className="write-panel absolute bottom-[54px] -left-2 z-[1] w-64 px-3 pb-3 pt-3">
                   <div className="px-2.5 pb-1.5 pt-1 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Add a card about</div>
-                  <button type="button" onClick={() => dealOne(null)} className="block w-full rounded-lg px-2.5 py-2 text-left text-sm font-semibold hover:bg-foreground/[0.06]">Any layer</button>
                   {deckLayers.map((l) => (
                     <button key={l.id} type="button" onClick={() => dealOne(l.id)} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-foreground/[0.06]">
                       <span className="h-2 w-2 rounded-full" style={{ background: dotFor(l.id) }} />{l.name}
                     </button>
                   ))}
-                  <div className="px-2.5 pb-1 pt-1.5 text-xs text-muted-foreground">{MAX_EXTRA - extras} more extra {MAX_EXTRA - extras === 1 ? 'card' : 'cards'}</div>
+                  <div className="px-2.5 pb-1 pt-1.5 text-xs leading-snug text-muted-foreground">
+                    {extras === 0
+                      ? `You can add up to ${MAX_EXTRA} more cards on top of the six, to give the story more detail.`
+                      : `You can add ${MAX_EXTRA - extras} more ${MAX_EXTRA - extras === 1 ? 'card' : 'cards'}.`}
+                  </div>
                 </div>
               )}
               <button
                 type="button"
                 onClick={() => { setWriting(false); setMenu((m) => !m); }}
                 aria-expanded={menu}
-                className="inline-flex h-12 items-center gap-2 rounded-full border-2 border-primary bg-background px-5 text-sm font-semibold text-primary shadow-[0_10px_30px_rgba(0,0,0,0.45)] transition-colors hover:bg-primary/10"
+                className="relative z-10 inline-flex h-12 items-center gap-2 rounded-full border-2 border-primary bg-background px-5 text-sm font-semibold text-primary shadow-[0_10px_30px_rgba(0,0,0,0.45)] transition-colors hover:bg-primary/10"
               >
                 <Plus className="h-4 w-4" />Add a card
               </button>
@@ -538,12 +568,7 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite, year 
                 </div>
               </div>
             )}
-            {writing && outline && (
-              // one continuous outline: the panel, a rounded inside corner, and the tab around the button
-              <svg aria-hidden="true" className="write-panel pointer-events-none absolute overflow-visible" style={{ left: 0, top: 0, width: 1, height: 1 }}>
-                <path d={outline} fill="hsl(var(--card))" stroke="hsl(var(--primary))" strokeWidth="2" style={{ filter: 'drop-shadow(0 20px 40px rgba(0,0,0,.5))' }} />
-              </svg>
-            )}
+            {writing && outline && <JoinedOutline d={outline} />}
             {needMore && (
               <div role="status" className="absolute bottom-14 right-0 w-64 rounded-xl border-2 border-primary bg-card p-3.5 text-sm leading-snug shadow-2xl">
                 Answer at least {MIN_TO_WRITE} cards to write your story.
@@ -585,6 +610,7 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite, year 
         .write-nudge { animation: write-nudge .4s ease-in-out; }
         @keyframes write-panel { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
         .write-panel { transform-origin: bottom right; animation: write-panel .2s ease-out both; }
+        [data-tour="deal-more"] .write-panel { transform-origin: bottom left; }
         @keyframes open-card { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
         .open-card { animation: open-card .22s ease-out; }
         @media (prefers-reduced-motion: reduce) { .deal-card, .open-card, .write-ready, .write-nudge, .write-panel { animation: none; } }

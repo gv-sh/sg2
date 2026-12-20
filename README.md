@@ -324,15 +324,20 @@ npm run type-check:server
 ### Create Story: Simple and Advanced
 The header of Create ("Make a future in 2089", the year timeline) is the same in both modes. A switch next to **Take the tour** changes mode. Simple is the default; the choice is remembered for the browser session (`specgen-create-mode` in sessionStorage).
 
-**Simple: a hand of cards** (`create/SimpleDeck.jsx`), made with 12 to 16 year olds in mind
-- **Deal my cards** deals six cards, one per layer (Environment, Society, Economics, Politics, Legal, Technology). Each card is one building block.
-- **Which blocks can be cards:** blocks with a plain-language `question` and named answers (options, or slider words). A layer with no written questions yet deals its blocks that have named answers, using their description as the question. Writing questions in `content/learning.json` improves those cards.
-- **The open card** lifts above its place in the hand. Pick an answer to see its meaning, then **Keep**. **Shuffle** deals another card from the same layer. Slider blocks show their words as answers.
-- **Kept cards** lie face up: layer and answer in the corner, question and meaning below. Click one to change it.
-- **Deal another card** adds up to 3 extra cards, from any layer or a chosen one. When the hand is wider than the row, cards overlap and lift on hover.
-- **How should the story feel?** sets the Tone & Mood block. Optional.
-- **Write my story** works from the first kept card. Cards not kept are left for the story to decide.
-- Kept cards (and the mood) become the selected building blocks, so generation is the same as in Advanced.
+**Simple: a table of picture cards** (`create/SimpleDeck.jsx`), made with 12 to 16 year olds and kiosks in mind
+- Six cards are dealt **face up**, one per layer (Environment, Society, Economics, Politics, Legal, Technology), laid out as a table, three across. Each card is one building block: its question over a small **scene drawn in code**.
+- **Which blocks can be cards:** blocks with a plain-language `question` and named answers (options, or slider words). A layer with no written questions yet deals its blocks that have named answers.
+- **Tap a card** and it opens larger in place. **Tap an answer** (pick-one blocks) or **set the slider** (range blocks; tap or drag), and it is kept: the meaning shows, the scene moves to the answer, and after a moment the next unanswered card opens. No Keep button.
+- **Shuffle** (top right of the open card, or the small ↻ on an unanswered card) deals another card from the same layer. Each layer is a shuffled deck: every card comes up once before any repeats. The new question arrives like the phone home page's quantum odometer (`create/QuantumText.jsx`) while the scene flickers.
+- Answered cards show the answer and its meaning on the table.
+- **Deal another card** adds up to 3 extra cards, from any layer or a chosen one. Extra cards can be removed from their open card.
+- When every card is answered: **How should the story feel?** (the Tone & Mood block, optional) and **Write my story**. The small Write button at the top works from the first answer; unanswered cards are left for the story to decide.
+- Answered cards (and the mood) become the selected building blocks, so generation is the same as in Advanced.
+
+**Card scenes** (`create/scenes.js`, drawn on a canvas by `create/Scene.jsx`)
+- Each building block maps to a scene type and a subject in `SCENES` in `scenes.js`. The chosen answer becomes a level from 0 to 1; the scene eases to it in about half a second, then idles with slow motion (trees sway, specks drift, eyes blink). Positions come from a seed, so each deal looks a little different. With reduced motion turned on, scenes change without moving.
+- Built so far: **grow** (forest, plants, variety, crops), **fill** (haze, water, store), **crowd** (people, books, ballots, eyes). Every other block shows **ambient**, a soft glow in its layer's colour, until its scene is built.
+- The planned scene for every block, answer by answer, is written up separately (Card-Scenes documents); add a block's scene by adding a type to `draw()` and an entry to `SCENES`.
 
 **Advanced** is the full builder: layers on the left, building blocks in the middle, your world (up to 6 blocks) on the right, and How it's told above Generate.
 

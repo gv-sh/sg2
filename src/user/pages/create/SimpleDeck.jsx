@@ -1,26 +1,29 @@
-// Simple mode of Create Story: build a world from a hand of cards.
-// Six cards are dealt face down, one per layer. Each card is one building block: its
-// plain question and its options. The open card lifts above its place in the hand;
-// pick an option and keep it, or shuffle for another card from the same layer. Kept
-// cards lie face up with their answer. Up to three extra cards can be dealt; once the
-// hand is wider than the row, the cards overlap and show their answer in the corner.
-// The kept cards (and how the story should feel) are the selected building blocks,
-// so Generate works exactly as in Advanced.
+// Simple mode of Create Story: build a world from a table of picture cards.
+//
+// Six cards are dealt face up, one per layer, laid out as a table (three across). Each
+// card is one building block: its question over a small scene drawn in code (scenes.js).
+// Tap a card and it opens larger in place. Tap an answer, or set the slider, and it is
+// kept: the meaning shows, the scene moves to the answer, and the next unanswered card
+// opens. Shuffle (top right) deals another card from the same layer; the question
+// arrives like the phone home page's quantum odometer while the scene flickers through
+// other futures. Up to three extra cards can be dealt. Answered cards (and how the story
+// should feel) are the selected building blocks, so generation is the same as Advanced.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { RotateCcw, Plus, ChevronDown } from 'lucide-react';
-import { Picked } from './BlockCard.jsx';
+import { RotateCcw, Plus, ChevronDown, X } from 'lucide-react';
+import Scene from './Scene.jsx';
+import QuantumText from './QuantumText.jsx';
+import { sceneFor } from './scenes.js';
 import {
-  optionsOf, optionValue, sliderWords, wordValue, valueWord, valueMeaning, blockLine, sample
+  optionsOf, optionValue, sliderWords, wordValue, valueWord, valueMeaning, blockLine, sample, rangeOf, nearestWord
 } from './blocks.js';
 
 const SIX = 6;
 const MAX_EXTRA = 3;
-const CARD_W = 176;
-const CARD_H = 270;
-const OPEN_W = 300;
+const CELL_H = 250;
 const GAP = 24;
+const ADVANCE_MS = 1300;
+const SHUFFLE_MS = 650;
 
-/** A building block can be a card when it has named answers */
 const hasAnswers = (p) => (p.type === 'range' ? sliderWords(p).length >= 2 : (p.type === 'radio' || p.type === 'select') && optionsOf(p).length >= 2);
 /** The best cards ask a plain question too */
 export const isCard = (p) => !!p.question && hasAnswers(p);
@@ -34,99 +37,110 @@ const answersOf = (param) => {
   return optionsOf(param).map((o) => ({ key: o.id || optionValue(o), label: o.label || optionValue(o), value: optionValue(o), today: !!o.today }));
 };
 
+/** Where an answer sits from 0 to 1, for the scene. Unanswered cards show today, or the middle. */
+const levelOf = (param, value) => {
+  const answers = answersOf(param);
+  if (!answers.length) return 0.5;
+  let i = answers.findIndex((a) => a.value === value);
+  if (i < 0 && param.type === 'range' && value !== null && value !== undefined) {
+    const { min, max } = rangeOf(param);
+    return max > min ? (Number(value) - min) / (max - min) : 0.5;
+  }
+  if (i < 0) i = answers.findIndex((a) => a.today);
+  if (i < 0) return 0.5;
+  return answers.length > 1 ? i / (answers.length - 1) : 0.5;
+};
+
+const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 let uidSeq = 0;
 const uid = () => `c${++uidSeq}`;
+const newSeed = () => Math.floor(Math.random() * 1e9);
 
-const Back = ({ dot, dim }) => (
-  <div
-    className={`relative h-full w-full rounded-2xl border bg-card transition-opacity ${dim ? 'opacity-50' : ''}`}
-    style={{ backgroundImage: 'repeating-linear-gradient(45deg, hsl(var(--foreground) / 0.035) 0 6px, transparent 6px 12px)' }}
-  >
-    <span className="absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ background: dot }} />
-  </div>
+/** A slider for range cards: tap anywhere on it, or drag; letting go keeps the answer */
+const Slider = ({ param, value, onChange, onCommit }) => {
+  const answers = answersOf(param);
+  const n = answers.length;
+  const idx = Math.max(0, answers.findIndex((a) => a.value === value));
+  const has = value !== null && value !== undefined;
+  const track = useRef(null);
+  const dragging = useRef(false);
+  const at = (clientX) => {
+    const r = track.current.getBoundingClientRect();
+    const p = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+    return answers[Math.round(p * (n - 1))];
+  };
+  const down = (e) => {
+    dragging.current = true;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    onChange(at(e.clientX).value);
+  };
+  const move = (e) => { if (dragging.current) onChange(at(e.clientX).value); };
+  const up = (e) => { if (!dragging.current) return; dragging.current = false; onCommit(at(e.clientX).value); };
+  const key = (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next = answers[Math.min(n - 1, Math.max(0, (has ? idx : Math.floor(n / 2)) + (e.key === 'ArrowRight' ? 1 : -1)))];
+    onChange(next.value);
+  };
+  const pos = (i) => (n > 1 ? (i / (n - 1)) * 100 : 50);
+  return (
+    <div className="select-none">
+      <div
+        ref={track}
+        role="slider"
+        tabIndex={0}
+        aria-label={param.name}
+        aria-valuemin={0}
+        aria-valuemax={n - 1}
+        aria-valuenow={has ? idx : undefined}
+        aria-valuetext={has ? answers[idx].label : 'Not set'}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        onKeyDown={key}
+        onKeyUp={(e) => { if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && has) onCommit(answers[idx].value, true); }}
+        className="relative h-12 cursor-pointer touch-none rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        <div className="absolute left-3 right-3 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-foreground/20" />
+        {has && <div className="absolute left-3 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-primary transition-[width] duration-150" style={{ width: `calc((100% - 1.5rem) * ${pos(idx) / 100})` }} />}
+        {answers.map((a, i) => (
+          <span key={a.key} className={`absolute top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full ${has && i <= idx ? 'bg-primary' : 'bg-foreground/30'}`} style={{ left: `calc(0.75rem + (100% - 1.5rem) * ${pos(i) / 100})` }} />
+        ))}
+        {has && (
+          <span className="absolute top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-[0_0_0_6px_rgba(235,184,64,0.22)] transition-[left] duration-150" style={{ left: `calc(0.75rem + (100% - 1.5rem) * ${pos(idx) / 100})` }} />
+        )}
+      </div>
+      <div className="mt-1 flex justify-between px-1 text-[11px] text-muted-foreground">
+        <span>{answers[0]?.label}</span>
+        {!has && <span>tap or drag</span>}
+        <span>{answers[n - 1]?.label}</span>
+      </div>
+    </div>
+  );
+};
+
+const LayerLabel = ({ name, dot }) => (
+  <span className="flex min-w-0 items-center gap-1.5 truncate text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
+    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: dot }} />{name}
+  </span>
 );
 
-/** A kept card: layer and answer in the corner, question and meaning at the bottom */
-const Face = ({ card, layerName, dot, raised }) => {
-  const p = { ...card.param, value: card.value };
-  const word = valueWord(p);
-  const meaning = valueMeaning(p);
-  return (
-    <div className={`relative h-full w-full rounded-2xl border bg-card text-left transition-shadow ${raised ? 'shadow-2xl ring-2 ring-primary ring-offset-2 ring-offset-background' : ''}`}>
-      <div className="pointer-events-none absolute inset-[7px] rounded-[11px] border border-foreground/[0.06]" />
-      <div className="absolute left-3.5 right-3.5 top-3.5">
-        <span className="block h-2 w-2 rounded-full" style={{ background: dot }} />
-        <span className="mt-1.5 block text-[10px] uppercase tracking-[0.1em] text-muted-foreground">{layerName}</span>
-        <span className="mt-1.5 block text-[15px] font-semibold leading-tight text-primary">{word.charAt(0).toUpperCase() + word.slice(1)}</span>
-      </div>
-      <div className="absolute bottom-4 left-3.5 right-3.5">
-        <span className="block text-sm font-semibold leading-snug text-foreground">{blockLine(card.param)}</span>
-        {meaning && <span className="mt-1.5 block text-xs leading-snug text-muted-foreground">{meaning}</span>}
-      </div>
-    </div>
-  );
-};
-
-/** The open card: question, answers, meaning of the pick */
-const OpenCard = ({ card, layerName, dot, onPick, flipKey }) => {
-  const answers = answersOf(card.param);
-  return (
-    <div key={flipKey} className="deal-in relative flex w-full flex-col rounded-2xl border bg-card p-5 text-left shadow-[0_30px_70px_rgba(0,0,0,0.55)] ring-2 ring-primary ring-offset-2 ring-offset-background" style={{ minHeight: 380 }}>
-      <div className="pointer-events-none absolute inset-[7px] rounded-[11px] border border-foreground/[0.06]" />
-      <span className="flex items-center gap-2 text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-        <span className="h-2 w-2 rounded-full" style={{ background: dot }} />{layerName}
-      </span>
-      <h3 className="m-0 mt-3 text-[22px] font-semibold leading-tight text-primary">{blockLine(card.param)}</h3>
-      <div className="mt-4 flex flex-wrap gap-2" role="radiogroup" aria-label={card.param.name}>
-        {answers.map((a) => {
-          const on = card.value === a.value;
-          return (
-            <button
-              key={a.key}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              onClick={() => onPick(a.value)}
-              className={`inline-flex h-[30px] items-center rounded-full border px-3 text-[13px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${on ? 'border-primary bg-primary font-semibold text-primary-foreground' : 'border-foreground/20 hover:border-foreground/45'}`}
-            >
-              {a.label.charAt(0).toUpperCase() + a.label.slice(1)}
-              {a.today && <span className={`ml-1.5 text-[9px] font-bold uppercase tracking-[0.1em] ${on ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}>today</span>}
-            </button>
-          );
-        })}
-      </div>
-      <div className="mt-3">
-        {card.value === null
-          ? <span className="text-[13px] text-muted-foreground">Pick one to see what it means.</span>
-          : <Picked param={{ ...card.param, value: card.value }} />}
-      </div>
-      <span className="absolute bottom-4 right-4 h-2 w-2 rounded-full" style={{ background: dot }} />
-    </div>
-  );
-};
+const fade = 'linear-gradient(180deg, hsl(var(--card) / 0.94) 0%, hsl(var(--card) / 0.25) 38%, hsl(var(--card) / 0.08) 58%, hsl(var(--card) / 0.88) 100%)';
 
 const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => {
-  const [hand, setHand] = useState([]); // [{ id, layerId, param, value, kept }]
-  const [active, setActive] = useState(null); // card id that is open
-  const [flip, setFlip] = useState(0);
-  const [shuffling, setShuffling] = useState(false);
+  const [hand, setHand] = useState([]); // [{ id, layerId, param, value, seed }]
+  const [open, setOpen] = useState(null); // card id
+  const [flicker, setFlicker] = useState(null); // card id being shuffled
   const [mood, setMood] = useState(null);
   const [menu, setMenu] = useState(false);
-  const rowRef = useRef(null);
-  const [rowW, setRowW] = useState(1100);
+  const advanceTimer = useRef(null);
+  const gridRef = useRef(null);
+  const cellRefs = useRef({});
+  const [box, setBox] = useState(null); // where the open card sits
 
-  useLayoutEffect(() => {
-    const el = rowRef.current;
-    if (!el) return undefined;
-    const ro = new ResizeObserver(() => setRowW(el.clientWidth));
-    ro.observe(el);
-    setRowW(el.clientWidth);
-    return () => ro.disconnect();
-  }, []);
-
-  // The six layers in the deal, and the cards each can deal
-  // A layer deals its blocks with plain questions; a layer with none written yet
-  // deals its blocks that at least have named answers
+  // A layer deals its blocks with plain questions; one with none written yet deals any
+  // block with named answers
   const cardsIn = (layerId) => {
     const all = byLayer[layerId] || [];
     const written = all.filter(isCard);
@@ -135,115 +149,137 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
   const deckLayers = useMemo(() => layers.filter((l) => cardsIn(l.id).length).slice(0, SIX), [layers, byLayer]);
   const layerName = (id) => layers.find((l) => l.id === id)?.name || '';
 
-  // Each layer is a real deck: its cards in a shuffled order, dealt one after another.
-  // Every card comes up once before any repeats; then the deck is shuffled again.
-  // Cards already in the hand are skipped.
+  // Each layer is a shuffled deck dealt in order; every card comes up before any repeats
   const decks = useRef({});
   const drawFrom = (layerId, exclude) => {
     const all = cardsIn(layerId);
     if (!all.length) return null;
     for (let tries = 0; tries < 2; tries += 1) {
       let d = decks.current[layerId];
-      if (!d || !d.order.length) {
-        const order = all.map((p) => p.id).sort(() => Math.random() - 0.5);
-        d = { order };
-        decks.current[layerId] = d;
-      }
-      while (d.order.length) {
-        const id = d.order.shift();
+      if (!d || !d.length) { d = all.map((p) => p.id).sort(() => Math.random() - 0.5); decks.current[layerId] = d; }
+      while (d.length) {
+        const id = d.shift();
         if (!exclude.has(id)) return all.find((p) => p.id === id) || null;
       }
     }
     return null;
   };
 
-  const dealSix = () => {
+  // Deal six face up as soon as the building blocks are here
+  useEffect(() => {
+    if (hand.length || !deckLayers.length) return;
     const used = new Set();
-    const cards = deckLayers.map((l) => {
+    setHand(deckLayers.map((l) => {
       const p = drawFrom(l.id, used);
       if (p) used.add(p.id);
-      return p && { id: uid(), layerId: l.id, param: p, value: null, kept: false };
-    }).filter(Boolean);
-    setHand(cards);
-    setActive(cards[0]?.id || null);
-    setFlip((f) => f + 1);
+      return p && { id: uid(), layerId: l.id, param: p, value: null, seed: newSeed() };
+    }).filter(Boolean));
+  }, [deckLayers.length]);
+
+  const answered = hand.filter((c) => c.value !== null);
+  const allAnswered = hand.length > 0 && answered.length === hand.length;
+  const extras = Math.max(0, hand.length - deckLayers.length);
+  const card = hand.find((c) => c.id === open) || null;
+
+  // The answered cards and the feel are the selected building blocks
+  useEffect(() => {
+    if (!hand.length) return;
+    const blocks = answered.map((c) => ({ ...c.param, value: c.value }));
+    onSelection(tone && mood ? [...blocks, { ...tone, value: mood }] : blocks);
+  }, [hand, mood, tone]);
+
+  const cancelAdvance = () => { clearTimeout(advanceTimer.current); advanceTimer.current = null; };
+  const openCard = (id) => { cancelAdvance(); setMenu(false); setOpen(id); };
+  const close = () => { cancelAdvance(); setOpen(null); };
+  const setValue = (id, value) => setHand((h) => h.map((c) => (c.id === id ? { ...c, value } : c)));
+
+  // Keep the answer, then move on to the next card that still needs one
+  const keep = (id, value, stay = false) => {
+    setValue(id, value);
+    cancelAdvance();
+    if (stay) return;
+    advanceTimer.current = setTimeout(() => {
+      setHand((h) => {
+        const i = h.findIndex((c) => c.id === id);
+        const next = h.slice(i + 1).find((c) => c.value === null) || h.find((c) => c.value === null && c.id !== id);
+        setOpen(next ? next.id : null);
+        return h;
+      });
+    }, ADVANCE_MS);
   };
 
-  const extras = Math.max(0, hand.length - deckLayers.length);
+  // Shuffle: a new card from the same layer; the scene flickers through other futures
+  const shuffle = (id) => {
+    cancelAdvance();
+    const c = hand.find((x) => x.id === id);
+    if (!c) return;
+    const p = drawFrom(c.layerId, new Set(hand.map((x) => x.param.id)));
+    if (!p) return;
+    setHand((h) => h.map((x) => (x.id === id ? { ...x, param: p, value: null } : x)));
+    setFlicker(id);
+    const start = performance.now();
+    const tick = setInterval(() => {
+      setHand((h) => h.map((x) => (x.id === id ? { ...x, seed: newSeed() } : x)));
+      if (performance.now() - start > SHUFFLE_MS) { clearInterval(tick); setFlicker(null); }
+    }, 90);
+  };
+
   const dealOne = (layerId) => {
     setMenu(false);
     if (extras >= MAX_EXTRA) return;
     const used = new Set(hand.map((c) => c.param.id));
-    const options = layerId ? [layerId] : deckLayers.map((l) => l.id).filter((id) => cardsIn(id).some((p) => !used.has(p.id)));
+    const options = layerId ? [layerId] : deckLayers.map((l) => l.id).filter((lid) => cardsIn(lid).some((p) => !used.has(p.id)));
     const from = layerId || (options.length ? sample(options) : null);
     const p = from && drawFrom(from, used);
     if (!p) return;
-    const card = { id: uid(), layerId: from, param: p, value: null, kept: false };
-    setHand((h) => [...h, card]);
-    setActive(card.id);
-    setFlip((f) => f + 1);
+    const c = { id: uid(), layerId: from, param: p, value: null, seed: newSeed() };
+    setHand((h) => [...h, c]);
+    setTimeout(() => openCard(c.id), 60);
   };
+  const remove = (id) => { setHand((h) => h.filter((c) => c.id !== id)); close(); };
 
-  const open = hand.find((c) => c.id === active) || null;
-  const pick = (value) => setHand((h) => h.map((c) => (c.id === active ? { ...c, value } : c)));
-  const keep = () => {
-    if (!open || open.value === null) return;
-    const next = hand.map((c) => (c.id === active ? { ...c, kept: true } : c));
-    setHand(next);
-    const after = next.slice(next.findIndex((c) => c.id === active) + 1).find((c) => !c.kept)
-      || next.find((c) => !c.kept);
-    setActive(after ? after.id : null);
-    setFlip((f) => f + 1);
-  };
-  const shuffle = () => {
-    if (!open) return;
-    const used = new Set(hand.map((c) => c.param.id));
-    const p = drawFrom(open.layerId, used);
-    setShuffling(true);
-    setTimeout(() => {
-      setShuffling(false);
-      if (p) setHand((h) => h.map((c) => (c.id === active ? { ...c, param: p, value: null, kept: false } : c)));
-      setFlip((f) => f + 1);
-    }, 420);
-  };
-  const removeExtra = (id) => {
-    setHand((h) => h.filter((c) => c.id !== id));
-    if (active === id) setActive(null);
-  };
-  const close = () => setActive(null);
-
-  // The kept cards and the feel are the selected building blocks
+  // Escape closes
   useEffect(() => {
-    if (!hand.length) return;
-    const blocks = hand.filter((c) => c.kept).map((c) => ({ ...c.param, value: c.value }));
-    onSelection(tone && mood ? [...blocks, { ...tone, value: mood }] : blocks);
-    // onSelection is a state setter from the page
-  }, [hand, mood, tone]);
-
-  // Escape closes the open card
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') { setActive(null); setMenu(false); } };
+    const onKey = (e) => { if (e.key === 'Escape') { close(); setMenu(false); } };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+  useEffect(() => () => cancelAdvance(), []);
 
-  const dealt = hand.length > 0;
-  const keptCount = hand.filter((c) => c.kept).length;
-  const slots = dealt ? hand : deckLayers.map((l) => ({ id: `b-${l.id}`, layerId: l.id, back: true }));
-  const n = slots.length || SIX;
-  // Spread across the row; once there are more cards than fit, they overlap
-  const step = n > 1 ? (rowW - CARD_W) / (n - 1) : 0;
-  const overlapping = step < CARD_W + GAP - 1;
-  const openIdx = open ? hand.findIndex((c) => c.id === open.id) : -1;
-  const openLeft = openIdx >= 0 ? Math.min(Math.max(openIdx * step + CARD_W / 2 - OPEN_W / 2, 0), Math.max(0, rowW - OPEN_W)) : 0;
-  const allKept = dealt && keptCount === hand.length;
-  const label = !dealt
-    ? `Your hand · ${deckLayers.length} cards, one per layer`
-    : `Your hand · ${keptCount} of ${hand.length} kept${overlapping ? ' · hover to read' : allKept ? ' · click a card to change it' : ''}`;
+  // Place the open card over its cell, a little larger, kept inside the table
+  useLayoutEffect(() => {
+    if (!open) { setBox(null); return undefined; }
+    const place = () => {
+      const g = gridRef.current; const cell = cellRefs.current[open];
+      if (!g || !cell) return;
+      const gw = g.clientWidth;
+      const w = Math.min(gw, Math.max(cell.offsetWidth + 64, 400));
+      const h = Math.max(CELL_H + 170, 430);
+      const left = Math.min(Math.max(cell.offsetLeft - (w - cell.offsetWidth) / 2, 0), gw - w);
+      const top = Math.max(cell.offsetTop - (h - cell.offsetHeight) / 2, 0);
+      setBox({ left, top, width: w, height: h });
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [open, hand.length]);
+
+  // Bring the open card fully into view, and the write step once everything is answered
+  const openRef = useRef(null);
+  const footRef = useRef(null);
+  useEffect(() => {
+    if (box && openRef.current) openRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [box && box.top, open]);
+  useEffect(() => {
+    if (allAnswered && !open && footRef.current) footRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [allAnswered, open]);
+
+  const label = `Your world · ${answered.length} of ${hand.length || SIX} answered`;
+  const tableH = (box ? Math.max(box.top + box.height, 0) : 0);
 
   return (
     <div className="relative py-5">
-      {/* Top line: what's in the hand, more cards, write early */}
+      {/* Top line */}
       <div className="mb-4 flex min-h-[38px] items-center justify-between gap-4">
         <span className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{label}</span>
         <div className="flex items-center gap-3">
@@ -251,7 +287,7 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
             <button
               type="button"
               onClick={() => setMenu((m) => !m)}
-              disabled={!dealt || extras >= MAX_EXTRA}
+              disabled={!hand.length || extras >= MAX_EXTRA}
               aria-expanded={menu}
               className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -270,11 +306,11 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
               </div>
             )}
           </div>
-          {!allKept && (
+          {!allAnswered && (
             <button
               type="button"
               onClick={onWrite}
-              disabled={!keptCount}
+              disabled={!answered.length}
               data-tour="simple-write-top"
               className="inline-flex h-9 items-center rounded-full border px-4 text-[13px] font-medium transition-colors hover:border-foreground/50 disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -284,112 +320,145 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
         </div>
       </div>
 
-      {/* The hand */}
-      <div ref={rowRef} className="relative" style={{ height: open || shuffling ? 480 : CARD_H }} data-tour="simple-hand">
-        {slots.map((c, i) => {
-          const isOpen = open && c.id === open.id;
-          return (
-            <div
-              key={c.id}
-              className={`group absolute top-0 transition-[left,transform] duration-300 ease-out ${isOpen ? 'invisible' : ''} ${overlapping ? 'hover:!z-30 hover:-translate-y-6' : ''}`}
-              style={{ left: i * step, width: CARD_W, height: CARD_H, zIndex: i }}
-            >
-              {c.back || !c.kept ? (
-                <button
-                  type="button"
-                  onClick={() => dealt && setActive(c.id)}
-                  disabled={!dealt}
-                  aria-label={dealt ? `Open the ${layerName(c.layerId)} card` : `${layerName(c.layerId)} card`}
-                  className="block h-full w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      {/* The table */}
+      <div ref={gridRef} className="relative" data-tour="simple-hand" style={{ minHeight: tableH }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" style={{ gap: GAP }}>
+          {hand.map((c, i) => {
+            const isOpen = c.id === open;
+            const done = c.value !== null;
+            const p = { ...c.param, value: c.value };
+            return (
+              <div
+                key={c.id}
+                ref={(el) => { cellRefs.current[c.id] = el; }}
+                className={`deal-card relative transition-opacity duration-200 ${open && !isOpen ? 'opacity-45' : ''}`}
+                style={{ height: CELL_H, animationDelay: `${i * 70}ms` }}
+              >
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openCard(c.id)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCard(c.id); } }}
+                  aria-label={`${layerName(c.layerId)}: ${blockLine(c.param)}${done ? `. Answer: ${valueWord(p)}` : ''}`}
+                  className={`group relative h-full w-full cursor-pointer overflow-hidden rounded-2xl border bg-card text-left transition-transform duration-200 hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${isOpen ? 'invisible' : ''}`}
                 >
-                  <Back dot={dotFor(c.layerId)} dim={dealt} />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setActive(c.id)}
-                  aria-label={`Change: ${blockLine(c.param)}`}
-                  className="block h-full w-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <Face card={c} layerName={layerName(c.layerId)} dot={dotFor(c.layerId)} />
-                </button>
-              )}
-              {dealt && i >= deckLayers.length && (
-                <button
-                  type="button"
-                  onClick={() => removeExtra(c.id)}
-                  aria-label="Remove this card"
-                  className="absolute -right-2 -top-2 z-10 hidden h-6 w-6 items-center justify-center rounded-full border bg-card text-xs text-muted-foreground hover:text-foreground group-hover:flex"
-                >
-                  &times;
-                </button>
-              )}
-            </div>
-          );
-        })}
-
-        {/* The open card, lifted above its place */}
-        {(open || shuffling) && (
-          <div className="absolute z-40" style={{ left: openLeft, top: -8, width: OPEN_W }} data-tour="simple-card">
-            {shuffling ? (
-              <div className="shuffle-fan relative" style={{ height: 380 }}>
-                {[-8, 7, 0].map((r, k) => (
-                  <div key={k} className="absolute inset-0" style={{ transform: `rotate(${r}deg) translateX(${r * 6}px)` }}>
-                    <Back dot={dotFor(open?.layerId)} />
+                  <Scene spec={sceneFor(c.param)} level={levelOf(c.param, c.value)} seed={c.seed} color={dotFor(c.layerId)} />
+                  <div className="pointer-events-none absolute inset-0" style={{ background: fade }} />
+                  <div className="absolute left-4 right-4 top-3.5 flex items-center justify-between gap-2">
+                    <LayerLabel name={layerName(c.layerId)} dot={dotFor(c.layerId)} />
+                    {!done && (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); shuffle(c.id); }}
+                        aria-label={`Shuffle for another ${layerName(c.layerId)} card`}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-foreground/20 bg-background/60 text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
-                ))}
+                  <div className="absolute left-4 right-4 top-12 text-[16px] font-semibold leading-snug text-foreground">
+                    <QuantumText text={blockLine(c.param)} />
+                  </div>
+                  <div className="absolute bottom-3.5 left-4 right-4">
+                    {done ? (
+                      <>
+                        <div className="text-[15px] font-semibold text-primary">{cap(valueWord(p))}</div>
+                        {valueMeaning(p) && <div className="mt-0.5 text-[12.5px] leading-snug text-foreground/80">{valueMeaning(p)}</div>}
+                      </>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">Tap to answer</span>
+                    )}
+                  </div>
+                </div>
               </div>
-            ) : (
-              <OpenCard card={open} layerName={layerName(open.layerId)} dot={dotFor(open.layerId)} onPick={pick} flipKey={flip} />
-            )}
-            <div className="mt-5 flex gap-2.5">
-              <button
-                type="button"
-                onClick={shuffle}
-                disabled={shuffling}
-                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full border bg-background text-sm transition-colors hover:border-foreground/50"
-              >
-                <RotateCcw className="h-4 w-4" />Shuffle
-              </button>
-              <button
-                type="button"
-                onClick={keep}
-                disabled={shuffling || !open || open.value === null}
-                className="inline-flex h-11 flex-[1.5] items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
-              >
-                {open && open.value !== null && !shuffling ? `Keep ${valueWord({ ...open.param, value: open.value })}` : 'Keep this'}
-              </button>
+            );
+          })}
+        </div>
+
+        {/* Click outside the open card to close it */}
+        {card && <div className="absolute inset-0 z-20" onClick={close} aria-hidden="true" />}
+
+        {/* The open card, larger, over its place */}
+        {card && box && (
+          <div
+            ref={openRef}
+            className="open-card absolute z-30 overflow-hidden rounded-2xl border bg-card shadow-[0_30px_80px_rgba(0,0,0,0.6)] ring-2 ring-primary"
+            style={box}
+            data-tour="simple-card"
+            role="dialog"
+            aria-label={blockLine(card.param)}
+          >
+            <Scene spec={sceneFor(card.param)} level={levelOf(card.param, card.value)} seed={card.seed} color={dotFor(card.layerId)} />
+            <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg, hsl(var(--card) / 0.92) 0%, hsl(var(--card) / 0) 30%, hsl(var(--card) / 0) 42%, hsl(var(--card) / 0.95) 72%)' }} />
+            <div className="absolute left-5 right-4 top-4 flex items-center justify-between gap-3">
+              <LayerLabel name={layerName(card.layerId)} dot={dotFor(card.layerId)} />
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => shuffle(card.id)}
+                  disabled={flicker === card.id}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-foreground/25 bg-background/60 px-3.5 text-[13px] transition-colors hover:border-foreground/50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />Shuffle
+                </button>
+                <button type="button" onClick={close} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full border border-foreground/25 bg-background/60 hover:border-foreground/50">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-            <div className="mt-2 text-center text-xs text-muted-foreground">
-              {shuffling ? `Shuffling the ${layerName(open?.layerId)} deck…` : (
-                <>
-                  Shuffle deals another {layerName(open.layerId)} card
-                  {open.kept && <> &middot; <button type="button" onClick={close} className="underline hover:text-foreground">close</button></>}
-                </>
+            <h3 className="absolute left-5 right-5 top-[60px] m-0 text-[24px] font-semibold leading-tight text-primary">
+              <QuantumText text={blockLine(card.param)} />
+            </h3>
+            <div className="absolute bottom-5 left-5 right-5">
+              <div className="mb-3 min-h-[38px] text-[13.5px] leading-snug">
+                {card.value !== null ? (
+                  <>
+                    <span className="text-lg font-semibold text-foreground">{cap(valueWord({ ...card.param, value: card.value }))}</span>
+                    {valueMeaning({ ...card.param, value: card.value }) && <span className="block text-foreground/80">{valueMeaning({ ...card.param, value: card.value })}</span>}
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">{card.param.type === 'range' ? 'Set the slider to answer.' : 'Tap an answer.'}</span>
+                )}
+              </div>
+              {card.param.type === 'range' ? (
+                <Slider
+                  param={card.param}
+                  value={card.value}
+                  onChange={(v) => { cancelAdvance(); setValue(card.id, v); }}
+                  onCommit={(v, stay) => keep(card.id, v, stay)}
+                />
+              ) : (
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={card.param.name}>
+                  {answersOf(card.param).map((a) => {
+                    const on = card.value === a.value;
+                    return (
+                      <button
+                        key={a.key}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => keep(card.id, a.value)}
+                        className={`inline-flex h-10 items-center rounded-full border px-4 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${on ? 'border-primary bg-primary font-semibold text-primary-foreground' : 'border-foreground/25 bg-background/50 hover:border-foreground/50'}`}
+                      >
+                        {cap(a.label)}
+                        {a.today && <span className={`ml-1.5 text-[9px] font-bold uppercase tracking-[0.1em] ${on ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}>today</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {hand.findIndex((c) => c.id === card.id) >= deckLayers.length && (
+                <button type="button" onClick={() => remove(card.id)} className="mt-3 text-xs text-muted-foreground underline hover:text-foreground">Remove this card</button>
               )}
             </div>
           </div>
         )}
       </div>
 
-      {/* Before the deal */}
-      {!dealt && (
-        <div className="mt-10 flex flex-col items-center gap-2.5">
-          <button
-            type="button"
-            onClick={dealSix}
-            disabled={!deckLayers.length}
-            className="inline-flex h-12 items-center rounded-full bg-primary px-9 text-[15px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:bg-muted"
-          >
-            Deal my cards
-          </button>
-          <span className="text-xs text-muted-foreground">Pick your year on the timeline first.</span>
-        </div>
-      )}
-
       {/* How it should feel, and write */}
-      {dealt && !open && !shuffling && (
-        <div className="mt-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between" data-tour="simple-write">
+      {allAnswered && !open && (
+        <div ref={footRef} className="mt-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between" data-tour="simple-write">
           {tone && (
             <div>
               <div className="mb-3 text-[11px] uppercase tracking-[0.16em] text-muted-foreground">How should the story feel?</div>
@@ -403,7 +472,7 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
                       type="button"
                       onClick={() => setMood(on ? null : v)}
                       aria-pressed={on}
-                      className={`inline-flex h-8 items-center rounded-full border px-3.5 text-[13.5px] transition-colors ${on ? 'border-primary bg-primary font-semibold text-primary-foreground' : 'border-foreground/20 hover:border-foreground/45'}`}
+                      className={`inline-flex h-9 items-center rounded-full border px-4 text-[13.5px] transition-colors ${on ? 'border-primary bg-primary font-semibold text-primary-foreground' : 'border-foreground/20 hover:border-foreground/45'}`}
                     >
                       {o.label || v}
                     </button>
@@ -416,9 +485,8 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
           <button
             type="button"
             onClick={onWrite}
-            disabled={!keptCount}
             data-tour="generate-button"
-            className="inline-flex h-12 shrink-0 items-center justify-center rounded-full bg-primary px-8 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+            className="inline-flex h-12 shrink-0 items-center justify-center rounded-full bg-primary px-8 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Write my story &rarr;
           </button>
@@ -426,11 +494,11 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
       )}
 
       <style>{`
-        @keyframes deal-in { from { opacity: 0; transform: translateY(18px) rotateY(70deg); } to { opacity: 1; transform: none; } }
-        .deal-in { animation: deal-in .38s ease-out; transform-origin: 50% 80%; }
-        @keyframes shuffle-fan { 0% { transform: scale(.96); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }
-        .shuffle-fan { animation: shuffle-fan .42s ease-in-out; }
-        @media (prefers-reduced-motion: reduce) { .deal-in, .shuffle-fan { animation: none; } }
+        @keyframes deal-card { from { opacity: 0; transform: translateY(24px) rotate(-2deg) scale(.96); } to { opacity: 1; transform: none; } }
+        .deal-card { animation: deal-card .45s ease-out both; }
+        @keyframes open-card { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+        .open-card { animation: open-card .22s ease-out; }
+        @media (prefers-reduced-motion: reduce) { .deal-card, .open-card { animation: none; } }
       `}</style>
     </div>
   );

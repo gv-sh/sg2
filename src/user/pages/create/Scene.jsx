@@ -5,10 +5,13 @@ import { draw, layout } from './scenes.js';
 
 const reduced = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-const Scene = ({ spec, level, seed, color, still = false, className = '' }) => {
+const Scene = ({ spec, level, idx = -1, n = 0, seed, color, still = false, className = '' }) => {
   const ref = useRef(null);
   const state = useRef({ cur: level, target: level, items: [], w: 0, h: 0 });
   state.current.target = level;
+  // Which answer is picked, and when it changed, for scenes that switch picture by answer
+  if (state.current.idx !== idx) { state.current.idx = idx; state.current.changed = performance.now(); state.current.dirty = true; }
+  state.current.n = n;
 
   useEffect(() => {
     const canvas = ref.current;
@@ -36,12 +39,14 @@ const Scene = ({ spec, level, seed, color, still = false, className = '' }) => {
     const frame = (now) => {
       const t = (now - t0) / 1000;
       s.cur += (s.target - s.cur) * (calm ? 1 : 0.12);
-      if (visible) draw(ctx, s.w, s.h, calm ? 0 : t, s.cur, spec, s.items, color);
+      const pick = { idx: s.idx, n: s.n, age: calm ? 9 : (now - (s.changed || 0)) / 1000 };
+      if (visible) draw(ctx, s.w, s.h, calm ? 0 : t, s.cur, spec, s.items, color, pick);
+      s.dirty = false;
       if (!calm || Math.abs(s.target - s.cur) > 0.002) raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     // A still scene redraws when its level changes
-    const poll = calm ? setInterval(() => { if (Math.abs(s.target - s.cur) > 0.002) raf = requestAnimationFrame(frame); }, 120) : null;
+    const poll = calm ? setInterval(() => { if (s.dirty || Math.abs(s.target - s.cur) > 0.002) raf = requestAnimationFrame(frame); }, 120) : null;
     return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); if (poll) clearInterval(poll); };
   }, [spec.type, spec.subject, seed, color, still]);
 

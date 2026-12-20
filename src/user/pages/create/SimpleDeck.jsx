@@ -51,6 +51,9 @@ const levelOf = (param, value) => {
   return answers.length > 1 ? i / (answers.length - 1) : 0.5;
 };
 
+/** Which answer is picked (its position in the list), or -1 */
+const idxOf = (param, value) => (value === null || value === undefined ? -1 : answersOf(param).findIndex((a) => a.value === value));
+
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 let uidSeq = 0;
 const uid = () => `c${++uidSeq}`;
@@ -342,7 +345,7 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
                   aria-label={`${layerName(c.layerId)}: ${blockLine(c.param)}${done ? `. Answer: ${valueWord(p)}` : ''}`}
                   className={`group relative h-full w-full cursor-pointer overflow-hidden rounded-2xl border bg-card text-left transition-transform duration-200 hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${isOpen ? 'invisible' : ''}`}
                 >
-                  <Scene spec={sceneFor(c.param)} level={levelOf(c.param, c.value)} seed={c.seed} color={dotFor(c.layerId)} />
+                  <Scene spec={sceneFor(c.param)} level={levelOf(c.param, c.value)} idx={idxOf(c.param, c.value)} n={answersOf(c.param).length} seed={c.seed} color={dotFor(c.layerId)} />
                   <div className="pointer-events-none absolute inset-0" style={{ background: fade }} />
                   <div className="absolute left-4 right-4 top-3.5 flex items-center justify-between gap-2">
                     <LayerLabel name={layerName(c.layerId)} dot={dotFor(c.layerId)} />
@@ -389,7 +392,7 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
             role="dialog"
             aria-label={blockLine(card.param)}
           >
-            <Scene spec={sceneFor(card.param)} level={levelOf(card.param, card.value)} seed={card.seed} color={dotFor(card.layerId)} />
+            <Scene spec={sceneFor(card.param)} level={levelOf(card.param, card.value)} idx={idxOf(card.param, card.value)} n={answersOf(card.param).length} seed={card.seed} color={dotFor(card.layerId)} />
             <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg, hsl(var(--card) / 0.92) 0%, hsl(var(--card) / 0) 30%, hsl(var(--card) / 0) 42%, hsl(var(--card) / 0.95) 72%)' }} />
             <div className="absolute left-5 right-4 top-4 flex items-center justify-between gap-3">
               <LayerLabel name={layerName(card.layerId)} dot={dotFor(card.layerId)} />

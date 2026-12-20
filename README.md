@@ -336,8 +336,8 @@ The header of Create ("Make a future in 2089", the year timeline) is the same in
 
 **Card scenes** (`create/scenes.js`, drawn on a canvas by `create/Scene.jsx`)
 - Each building block maps to a scene type and a subject in `SCENES` in `scenes.js`. The chosen answer becomes a level from 0 to 1; the scene eases to it in about half a second, then idles with slow motion (trees sway, specks drift, eyes blink). Positions come from a seed, so each deal looks a little different. With reduced motion turned on, scenes change without moving.
-- Built so far: **grow** (forest, plants, variety, crops), **fill** (haze, water, store), **crowd** (people, books, ballots, eyes). Every other block shows **ambient**, a soft glow in its layer's colour, until its scene is built.
-- The planned scene for every block, answer by answer, is written up separately (Card-Scenes documents); add a block's scene by adding a type to `draw()` and an entry to `SCENES`.
+- Every building block has a scene. Scene types: **grow**, **fill**, **crowd**, **symbol** (a small picture per answer, drawn from the `GLYPH` pieces), **weather**, **gather**, **stack**, **network**, **flow**, **light**, **veil**, **wall**, **pulse**, **ripple**, **balance**, **ink**, **orbit**, **skyline**. A block missing from `SCENES` falls back to **ambient**, a soft glow in its layer's colour.
+- To give a new block a scene, add an entry to `SCENES` (type, subject, and `inv` if the picture should grow towards the first answer). A new kind of picture means a new subject in that type's draw function, or new `GLYPH` pieces for symbol scenes.
 
 **Advanced** is the full builder: layers on the left, building blocks in the middle, your world (up to 6 blocks) on the right, and How it's told above Generate.
 

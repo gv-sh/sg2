@@ -50,7 +50,7 @@ const GuidedTour = ({ onClose }) => {
       content: "Choose how the story should feel, then write it. Any card you haven't answered is left for the story to decide.",
       position: "top",
       icon: <BookOpen className="h-4 w-4 text-primary" />,
-      target: ['[data-tour="simple-write"]', '[data-tour="simple-write-top"]']
+      target: '[data-tour="simple-write"]'
     },
     {
       title: "Simple or Advanced",

@@ -140,6 +140,35 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite, year 
   const [writing, setWriting] = useState(false); // the write panel with the mood
   const [needMore, setNeedMore] = useState(false); // the note shown when Write is pressed too early
   const needTimer = useRef(null);
+  const panelRef = useRef(null);
+  const writeWrapRef = useRef(null);
+  const [outline, setOutline] = useState('');
+  useLayoutEffect(() => {
+    if (!writing) { setOutline(''); return undefined; }
+    const build = () => {
+      const pn = panelRef.current, wr = writeWrapRef.current;
+      if (!pn || !wr) return;
+      const W = wr.offsetWidth, H = wr.offsetHeight;
+      const h = 1; // half the stroke, so the line sits inside the edges
+      const L = pn.offsetLeft + h, T = pn.offsetTop + h, R = pn.offsetLeft + pn.offsetWidth - h;
+      const Pb = pn.offsetTop + pn.offsetHeight - h; // panel bottom
+      const X = -8 + h, B = H + 8 - h; // tab left and bottom
+      const r = 24, rb = 28, ri = 14;
+      setOutline([
+        `M${L + r},${T}H${R - r}A${r},${r} 0 0 1 ${R},${T + r}`,
+        `V${B - rb}A${rb},${rb} 0 0 1 ${R - rb},${B}`,
+        `H${X + rb}A${rb},${rb} 0 0 1 ${X},${B - rb}`,
+        `V${Pb + ri}A${ri},${ri} 0 0 0 ${X - ri},${Pb}`,
+        `H${L + r}A${r},${r} 0 0 1 ${L},${Pb - r}V${T + r}A${r},${r} 0 0 1 ${L + r},${T}Z`,
+      ].join(''));
+      void W;
+    };
+    build();
+    const ro = new ResizeObserver(build);
+    if (panelRef.current) ro.observe(panelRef.current);
+    if (writeWrapRef.current) ro.observe(writeWrapRef.current);
+    return () => ro.disconnect();
+  }, [writing]);
   const advanceTimer = useRef(null);
   const gridRef = useRef(null);
   const cellRefs = useRef({});
@@ -474,10 +503,10 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite, year 
               </button>
             </div>
           )}
-          <div className="relative" data-tour="simple-write">
+          <div ref={writeWrapRef} className="relative" data-tour="simple-write">
             {writing && (
               // the panel wraps the Write button, so the two read as one piece
-              <div className="write-panel absolute bottom-[54px] -right-2 w-[min(27rem,calc(100vw-2rem))] rounded-[24px] rounded-br-none border-2 border-primary bg-card px-5 pb-5 pt-4 shadow-2xl">
+              <div ref={panelRef} className="write-panel absolute bottom-[54px] -right-2 z-[1] w-[min(27rem,calc(100vw-2rem))] px-5 pb-5 pt-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="text-[15px] text-foreground">Last thing: how should the story feel?</div>
                   <button type="button" onClick={() => setWriting(false)} aria-label="Close" className="-mr-1 -mt-0.5 rounded-full p-1 text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
@@ -509,8 +538,11 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite, year 
                 </div>
               </div>
             )}
-            {writing && (
-              <div aria-hidden="true" className="write-panel pointer-events-none absolute -bottom-2 -left-2 -right-2 top-[-12px] rounded-b-[28px] border-2 border-t-0 border-primary bg-card" />
+            {writing && outline && (
+              // one continuous outline: the panel, a rounded inside corner, and the tab around the button
+              <svg aria-hidden="true" className="write-panel pointer-events-none absolute overflow-visible" style={{ left: 0, top: 0, width: 1, height: 1 }}>
+                <path d={outline} fill="hsl(var(--card))" stroke="hsl(var(--primary))" strokeWidth="2" style={{ filter: 'drop-shadow(0 20px 40px rgba(0,0,0,.5))' }} />
+              </svg>
             )}
             {needMore && (
               <div role="status" className="absolute bottom-14 right-0 w-64 rounded-xl border-2 border-primary bg-card p-3.5 text-sm leading-snug shadow-2xl">

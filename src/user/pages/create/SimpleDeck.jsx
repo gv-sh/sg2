@@ -241,6 +241,24 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite, year 
   const allAnswered = hand.length > 0 && answered.length === hand.length;
   const extras = Math.max(0, hand.length - deckLayers.length);
   const card = hand.find((c) => c.id === open) || null;
+  const qRef = useRef(null);
+  const ctrlRef = useRef(null);
+  const [band, setBand] = useState({ top: 110, bottom: 160 });
+  const openId = open;
+  useLayoutEffect(() => {
+    if (!openId) return undefined;
+    const measure = () => {
+      const q = qRef.current, c = ctrlRef.current;
+      if (!q || !c || !c.offsetParent) return;
+      const H = c.offsetParent.offsetHeight;
+      setBand({ top: q.offsetTop + q.offsetHeight + 8, bottom: H - c.offsetTop + 8 });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (qRef.current) ro.observe(qRef.current);
+    if (ctrlRef.current) ro.observe(ctrlRef.current);
+    return () => ro.disconnect();
+  }, [openId, box]);
 
   // The answered cards and the feel are the selected building blocks
   useEffect(() => {
@@ -425,8 +443,10 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite, year 
             role="dialog"
             aria-label={blockLine(card.param)}
           >
-            <Scene spec={sceneFor(card.param)} level={levelOf(card.param, card.value)} idx={idxOf(card.param, card.value)} n={answersOf(card.param).length} seed={card.seed} color={dotFor(card.layerId)} />
-            <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg, hsl(var(--card) / 0.92) 0%, hsl(var(--card) / 0) 30%, hsl(var(--card) / 0) 42%, hsl(var(--card) / 0.95) 72%)' }} />
+            {/* the scene fills the space between the question and the answers */}
+            <div className="pointer-events-none absolute inset-x-0" style={{ top: band.top, bottom: band.bottom, WebkitMaskImage: 'linear-gradient(180deg, transparent 0, #000 18%, #000 80%, transparent 100%)', maskImage: 'linear-gradient(180deg, transparent 0, #000 18%, #000 80%, transparent 100%)' }}>
+              <Scene spec={sceneFor(card.param)} level={levelOf(card.param, card.value)} idx={idxOf(card.param, card.value)} n={answersOf(card.param).length} seed={card.seed} color={dotFor(card.layerId)} />
+            </div>
             <div className="absolute left-5 right-4 top-4 flex items-center justify-between gap-3">
               <LayerLabel name={layerName(card.layerId)} dot={dotFor(card.layerId)} />
               <div className="flex shrink-0 items-center gap-2">
@@ -451,10 +471,10 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite, year 
                 </button>
               </div>
             </div>
-            <h3 className="absolute left-5 right-5 top-[60px] m-0 text-[24px] font-semibold leading-tight text-primary">
+            <h3 ref={qRef} className="absolute left-5 right-5 top-[60px] m-0 text-[24px] font-semibold leading-tight text-primary">
               <QuantumText text={blockLine(card.param)} />
             </h3>
-            <div className="absolute bottom-5 left-5 right-5">
+            <div ref={ctrlRef} className="absolute bottom-5 left-5 right-5">
               <div className="mb-3 min-h-[38px] text-[13.5px] leading-snug">
                 {card.value !== null ? (
                   <>

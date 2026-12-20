@@ -59,12 +59,13 @@ const YearTitle = ({ year, setYear, archive, onShowTour, mode, setMode }) => {
   const inDecade = archive.filter((s) => s.year >= decade && s.year < decade + 10).length;
   const away = year - START_YEAR;
   return (
-    <section className="flex shrink-0 flex-col gap-3 border-b py-4 md:flex-row md:items-center md:gap-10">
-      <div className="shrink-0">
-        <h1 className="m-0 text-3xl font-extrabold leading-none tracking-tight md:text-[34px]">
-          Make a future in <span className="text-primary">{year}</span>
+    <section className="flex shrink-0 flex-col gap-3 border-b py-4 md:flex-row md:items-center md:gap-6 xl:gap-10">
+      {/* A fixed width, so the timeline beside it doesn't stretch as the text changes */}
+      <div className="min-w-0 shrink-0 md:w-[310px] xl:w-[400px]">
+        <h1 className="m-0 text-3xl font-extrabold leading-none tracking-tight md:text-[28px] xl:text-[34px]">
+          Make a future in <span className="tabular-nums text-primary">{year}</span>
         </h1>
-        <div className="mt-2 text-[13px] text-muted-foreground">
+        <div className="mt-2 truncate text-[13px] tabular-nums text-muted-foreground">
           <span className="text-foreground">{away <= 0 ? 'This year' : `${away} ${away === 1 ? 'year' : 'years'} from now`}</span>
           {inDecade > 0 && (
             <>

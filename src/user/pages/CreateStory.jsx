@@ -343,6 +343,7 @@ const CreateStoryPage = ({ selectedParameters, setSelectedParameters, onNavigate
             dotFor={dotFor}
             onSelection={setSelectedParameters}
             onWrite={() => onNavigateToGenerate(year)}
+            year={year}
           />
         </div>
       ) : (

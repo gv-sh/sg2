@@ -18,6 +18,7 @@ import {
 } from './blocks.js';
 
 const SIX = 6;
+const MIN_TO_WRITE = 3; // cards that must be answered before the story can be written
 const MAX_EXTRA = 3;
 const CELL_H = 250;
 const GAP = 24;
@@ -130,13 +131,15 @@ const LayerLabel = ({ name, dot }) => (
 
 const fade = 'linear-gradient(180deg, hsl(var(--card) / 0.94) 0%, hsl(var(--card) / 0.25) 38%, hsl(var(--card) / 0.08) 58%, hsl(var(--card) / 0.88) 100%)';
 
-const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => {
+const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite, year }) => {
   const [hand, setHand] = useState([]); // [{ id, layerId, param, value, seed }]
   const [open, setOpen] = useState(null); // card id
   const [flicker, setFlicker] = useState(null); // card id being shuffled
   const [mood, setMood] = useState(null);
   const [menu, setMenu] = useState(false);
   const [writing, setWriting] = useState(false); // the write panel with the mood
+  const [needMore, setNeedMore] = useState(false); // the note shown when Write is pressed too early
+  const needTimer = useRef(null);
   const advanceTimer = useRef(null);
   const gridRef = useRef(null);
   const cellRefs = useRef({});
@@ -190,6 +193,9 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
     const blocks = answered.map((c) => ({ ...c.param, value: c.value }));
     onSelection(tone && mood ? [...blocks, { ...tone, value: mood }] : blocks);
   }, [hand, mood, tone]);
+
+  useEffect(() => { if (answered.length >= MIN_TO_WRITE) setNeedMore(false); }, [answered.length]);
+  useEffect(() => () => clearTimeout(needTimer.current), []);
 
   const cancelAdvance = () => { clearTimeout(advanceTimer.current); advanceTimer.current = null; };
   const openCard = (id) => {
@@ -274,14 +280,21 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
     if (box && openRef.current) openRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [box && box.top, open]);
 
-  const label = `Your world · ${answered.length} of ${hand.length || SIX} answered`;
+  const intro = allAnswered
+    ? `Your ${year} is ready. Write it, or add another card.`
+    : `Imagine you could decide how ${year} turns out. Each card is one decision.`;
+  const canWrite = answered.length >= MIN_TO_WRITE;
+  const count = canWrite
+    ? `${answered.length} of ${hand.length || SIX} answered`
+    : `${answered.length} of ${hand.length || SIX} answered · ${MIN_TO_WRITE} needed to write`;
   const tableH = (box ? Math.max(box.top + box.height, 0) : 0);
 
   return (
     <div className="relative pb-28 pt-5">
       {/* Top line */}
-      <div className="mb-4 flex min-h-[38px] items-center">
-        <span className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{label}</span>
+      <div className="mb-4 flex min-h-[38px] items-baseline justify-between gap-6">
+        <p className="m-0 text-[17px] leading-snug text-foreground">{intro}</p>
+        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{count}</span>
       </div>
 
       {/* The table */}
@@ -306,7 +319,10 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
                   aria-label={`${layerName(c.layerId)}: ${blockLine(c.param)}${done ? `. Answer: ${valueWord(p)}` : ''}`}
                   className={`group relative h-full w-full cursor-pointer overflow-hidden rounded-2xl border bg-card text-left transition-transform duration-200 hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${isOpen ? 'invisible' : ''}`}
                 >
-                  <Scene spec={sceneFor(c.param)} level={levelOf(c.param, c.value)} idx={idxOf(c.param, c.value)} n={answersOf(c.param).length} seed={c.seed} color={dotFor(c.layerId)} />
+                  {/* the scene keeps to the middle band, clear of the question and the answer text */}
+                  <div className="pointer-events-none absolute inset-x-0" style={{ top: 78, bottom: done ? 70 : 40 }}>
+                    <Scene spec={sceneFor(c.param)} level={levelOf(c.param, c.value)} idx={idxOf(c.param, c.value)} n={answersOf(c.param).length} seed={c.seed} color={dotFor(c.layerId)} />
+                  </div>
                   <div className="pointer-events-none absolute inset-0" style={{ background: fade }} />
                   <div className="absolute left-4 right-4 top-3.5 flex items-center justify-between gap-2">
                     <LayerLabel name={layerName(c.layerId)} dot={dotFor(c.layerId)} />
@@ -314,7 +330,8 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); shuffle(c.id); }}
-                        aria-label={`Shuffle for another ${layerName(c.layerId)} card`}
+                        aria-label={`Not this one? Shuffle for another ${layerName(c.layerId)} card`}
+                        title="Not this one? Shuffle." 
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-foreground/20 bg-background/60 text-muted-foreground transition-colors hover:text-foreground"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
@@ -390,7 +407,7 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
                     {valueMeaning({ ...card.param, value: card.value }) && <span className="block text-foreground/80">{valueMeaning({ ...card.param, value: card.value })}</span>}
                   </>
                 ) : (
-                  <span className="text-muted-foreground">{card.param.type === 'range' ? 'Set the slider to answer.' : 'Tap an answer.'}</span>
+                  <span className="text-muted-foreground">{card.param.type === 'range' ? 'Slide to choose.' : 'Pick one.'}</span>
                 )}
               </div>
               {card.param.type === 'range' ? (
@@ -429,13 +446,15 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
       </div>
 
       {/* Floating actions, bottom right: deal another card (left), write my story (right) */}
+      {/* the page fades out under the floating buttons so cards never sit hard behind them */}
+      {hand.length > 0 && <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-48" style={{ background: 'linear-gradient(180deg, hsl(var(--background) / 0) 0%, hsl(var(--background) / 0.85) 55%, hsl(var(--background)) 100%)' }} />}
       {hand.length > 0 && (
         <div className="fixed bottom-16 right-6 z-40 flex items-center gap-3 md:right-10">
           {extras < MAX_EXTRA && (
             <div className="relative" data-tour="deal-more">
               {menu && (
-                <div className="absolute bottom-14 right-0 w-60 rounded-xl border bg-card p-2 shadow-2xl">
-                  <div className="px-2.5 pb-1.5 pt-1 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Deal a card from</div>
+                <div className="absolute bottom-14 right-0 w-60 rounded-xl border-2 border-primary bg-card p-2 shadow-2xl">
+                  <div className="px-2.5 pb-1.5 pt-1 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Add a card about</div>
                   <button type="button" onClick={() => dealOne(null)} className="block w-full rounded-lg px-2.5 py-2 text-left text-sm font-semibold hover:bg-foreground/[0.06]">Any layer</button>
                   {deckLayers.map((l) => (
                     <button key={l.id} type="button" onClick={() => dealOne(l.id)} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-foreground/[0.06]">
@@ -449,17 +468,29 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
                 type="button"
                 onClick={() => { setWriting(false); setMenu((m) => !m); }}
                 aria-expanded={menu}
-                className="inline-flex h-12 items-center gap-2 rounded-full border bg-card px-5 text-sm font-medium shadow-[0_10px_30px_rgba(0,0,0,0.45)] transition-colors hover:border-foreground/50"
+                className="inline-flex h-12 items-center gap-2 rounded-full border-2 border-primary bg-background px-5 text-sm font-semibold text-primary shadow-[0_10px_30px_rgba(0,0,0,0.45)] transition-colors hover:bg-primary/10"
               >
-                <Plus className="h-4 w-4" />Deal another card
+                <Plus className="h-4 w-4" />Add a card
               </button>
             </div>
           )}
           <div className="relative" data-tour="simple-write">
             {writing && (
-              <div className="absolute bottom-14 right-0 w-[min(26rem,calc(100vw-3rem))] rounded-xl border bg-card p-4 shadow-2xl">
-                <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">How should the story feel?</div>
+              // the panel wraps the Write button, so the two read as one piece
+              <div className="write-panel absolute bottom-[54px] -right-2 w-[min(27rem,calc(100vw-2rem))] rounded-[24px] rounded-br-none border-2 border-primary bg-card px-5 pb-5 pt-4 shadow-2xl">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="text-[15px] text-foreground">Last thing: how should the story feel?</div>
+                  <button type="button" onClick={() => setWriting(false)} aria-label="Close" className="-mr-1 -mt-0.5 rounded-full p-1 text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+                </div>
                 <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMood(null)}
+                    aria-pressed={mood === null}
+                    className={`inline-flex h-9 items-center rounded-full border px-3.5 text-[13.5px] transition-colors ${mood === null ? 'border-primary bg-primary font-semibold text-primary-foreground' : 'border-foreground/20 hover:border-foreground/45'}`}
+                  >
+                    Let the story decide
+                  </button>
                   {tone && optionsOf(tone).map((o) => {
                     const v = optionValue(o);
                     const on = mood === v;
@@ -467,7 +498,7 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
                       <button
                         key={o.id || v}
                         type="button"
-                        onClick={() => setMood(on ? null : v)}
+                        onClick={() => setMood(v)}
                         aria-pressed={on}
                         className={`inline-flex h-9 items-center rounded-full border px-3.5 text-[13.5px] transition-colors ${on ? 'border-primary bg-primary font-semibold text-primary-foreground' : 'border-foreground/20 hover:border-foreground/45'}`}
                       >
@@ -476,21 +507,38 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
                     );
                   })}
                 </div>
-                <div className="mt-4 flex items-center justify-between gap-3">
-                  <button type="button" onClick={() => { if (mood) { setMood(null); setTimeout(onWrite, 40); } else onWrite(); }} className="text-xs text-muted-foreground underline hover:text-foreground">Skip, let the story decide</button>
-                  <button type="button" onClick={onWrite} data-tour="generate-button" className="inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground">Write now &rarr;</button>
-                </div>
+              </div>
+            )}
+            {writing && (
+              <div aria-hidden="true" className="write-panel pointer-events-none absolute -bottom-2 -left-2 -right-2 top-[-12px] rounded-b-[28px] border-2 border-t-0 border-primary bg-card" />
+            )}
+            {needMore && (
+              <div role="status" className="absolute bottom-14 right-0 w-64 rounded-xl border-2 border-primary bg-card p-3.5 text-sm leading-snug shadow-2xl">
+                Answer at least {MIN_TO_WRITE} cards to write your story.
+                <span className="mt-1 block text-xs text-muted-foreground">
+                  {MIN_TO_WRITE - answered.length} more to go.
+                </span>
               </div>
             )}
             <button
               type="button"
-              onClick={() => { setMenu(false); setWriting((w) => !w); }}
-              disabled={!answered.length}
+              onClick={() => {
+                setMenu(false);
+                if (!canWrite) {
+                  setWriting(false); setNeedMore(true);
+                  clearTimeout(needTimer.current);
+                  needTimer.current = setTimeout(() => setNeedMore(false), 3200);
+                  return;
+                }
+                setNeedMore(false);
+                if (writing) onWrite(); else setWriting(true);
+              }}
+              data-tour="generate-button"
               aria-expanded={writing}
-              title={answered.length ? '' : 'Answer at least one card first'}
-              className={`inline-flex h-12 items-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_10px_30px_rgba(0,0,0,0.45)] transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground ${allAnswered && !writing ? 'write-ready' : ''}`}
+              aria-disabled={!canWrite}
+              className={`relative z-10 inline-flex h-12 items-center rounded-full px-6 text-sm font-semibold shadow-[0_10px_30px_rgba(0,0,0,0.45)] transition-colors bg-primary text-primary-foreground ${canWrite ? 'hover:bg-primary/90' : 'cursor-not-allowed'} ${needMore ? 'write-nudge' : ''} ${allAnswered && !writing ? 'write-ready' : ''}`}
             >
-              Write my story &rarr;
+              {canWrite ? <>Write my story &rarr;</> : <>Write my story <span className="ml-2 font-normal opacity-70">{answered.length} of {MIN_TO_WRITE}</span></>}
             </button>
           </div>
         </div>
@@ -501,9 +549,13 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite }) => 
         .deal-card { animation: deal-card .45s ease-out both; }
         @keyframes write-ready { 0%, 100% { box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 0 0 rgba(235,184,64,.5); } 50% { box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 0 10px rgba(235,184,64,0); } }
         .write-ready { animation: write-ready 1.8s ease-out infinite; }
+        @keyframes write-nudge { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
+        .write-nudge { animation: write-nudge .4s ease-in-out; }
+        @keyframes write-panel { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+        .write-panel { transform-origin: bottom right; animation: write-panel .2s ease-out both; }
         @keyframes open-card { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
         .open-card { animation: open-card .22s ease-out; }
-        @media (prefers-reduced-motion: reduce) { .deal-card, .open-card, .write-ready { animation: none; } }
+        @media (prefers-reduced-motion: reduce) { .deal-card, .open-card, .write-ready, .write-nudge, .write-panel { animation: none; } }
       `}</style>
     </div>
   );

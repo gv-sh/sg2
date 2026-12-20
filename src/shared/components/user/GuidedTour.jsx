@@ -12,7 +12,7 @@ const GuidedTour = ({ onClose }) => {
   const simpleSteps = [
     {
       title: "Welcome",
-      content: "Build a future with a hand of cards. Each card asks one question about the world. Answer six, and the AI writes a story set there.",
+      content: "Build a future with a hand of cards. Each card is one decision about the world. Answer at least three, and the AI writes a story set there.",
       position: "center",
       icon: <Sparkles className="h-4 w-4 text-primary" />,
       target: null
@@ -47,7 +47,7 @@ const GuidedTour = ({ onClose }) => {
     },
     {
       title: "Write my story",
-      content: "Choose how the story should feel, then write it. Any card you haven't answered is left for the story to decide.",
+      content: "Once three cards are answered, write it. You'll be asked how the story should feel. Any card you haven't answered is left for the story to decide.",
       position: "top",
       icon: <BookOpen className="h-4 w-4 text-primary" />,
       target: '[data-tour="simple-write"]'

@@ -99,7 +99,9 @@ const BlockCard = ({ param, layerName, dot, open, onToggle, onChange, onRemove }
             <span className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">{layerName}</span>
             <span className="truncate text-[15px] text-foreground/85">{param.name}</span>
           </span>
-          <span className="min-w-0 flex-1 truncate text-[15px] font-bold text-primary">{word}</span>
+          <span className="w-[7rem] shrink-0 truncate text-[15px] font-bold text-primary sm:w-[9rem]">{word}</span>
+          {/* what the chosen answer means, in the empty space beside it */}
+          <span className="hidden min-w-0 flex-1 text-[14px] leading-snug text-foreground/75 md:line-clamp-2">{valueMeaning(param) || firstSentence(param.description)}</span>
         </button>
         <button
           type="button"

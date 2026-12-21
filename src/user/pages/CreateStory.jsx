@@ -22,8 +22,8 @@ import {
   defaultValue, randomValue, valueWord, sample, sliderWords
 } from './create/blocks.js';
 
-/** How many building blocks a world holds */
-const MAX_BLOCKS = 6;
+/** How many building blocks the Roll starts a world with. Advanced has no upper limit. */
+const ROLL_BLOCKS = 5;
 /** Building blocks shown for a layer before "More in …" */
 const SHOWN = 7;
 /** Of the Narrative Style blocks, the ones offered under "How it's told" (matched by the end of the id) */
@@ -144,7 +144,7 @@ const BlockItem = ({ param, added, full, onToggle }) => (
         type="button"
         onClick={onToggle}
         disabled={full}
-        title={full ? `Your world holds ${MAX_BLOCKS}. Remove one to add another.` : 'Add to your world'}
+        title="Add to your world"
         className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full border text-base text-foreground/80 hover:border-foreground/50 disabled:opacity-30"
         aria-label={`Add ${param.name}`}
       >
@@ -178,7 +178,7 @@ const EmptyWorld = ({ year, firstLayer, onSurprise }) => (
     <div className="flex w-full max-w-sm flex-col gap-3.5">
       <Step n={1} title="Pick a year">Drag the timeline at the top. It&rsquo;s set to {year} for now.</Step>
       <Step n={2} title="Choose a layer">Start from the ground: {firstLayer} is open on the left.</Step>
-      <Step n={3} title="Add building blocks">Up to six. Each one shows what it means.</Step>
+      <Step n={3} title="Add building blocks">As many as you like. Each one shows what it means.</Step>
     </div>
     <div className="flex w-full max-w-sm items-center gap-3.5 text-xs uppercase tracking-[0.14em] text-muted-foreground">
       <span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" />
@@ -254,7 +254,7 @@ const CreateStoryPage = ({ selectedParameters, setSelectedParameters, onNavigate
 
   const world = selectedParameters.filter((p) => p.category_id !== TELLING_ID);
   const told = selectedParameters.filter((p) => p.category_id === TELLING_ID);
-  const full = world.length >= MAX_BLOCKS;
+  const full = false; // Advanced lets people add as many building blocks as they like
   const pickedIn = (layerId) => world.filter((p) => p.category_id === layerId).length;
   const isAdded = (id) => selectedParameters.some((p) => p.id === id);
 
@@ -266,7 +266,7 @@ const CreateStoryPage = ({ selectedParameters, setSelectedParameters, onNavigate
     const pickable = layers.filter((l) => (byLayer[l.id] || []).length);
     const hasWritten = (l) => byLayer[l.id].some((p) => p.question);
     const order = [...shuffle(pickable.filter(hasWritten)), ...shuffle(pickable.filter((l) => !hasWritten(l)))];
-    const blocks = order.slice(0, Math.min(5, MAX_BLOCKS)).map((l) => {
+    const blocks = order.slice(0, ROLL_BLOCKS).map((l) => {
       const list = byLayer[l.id];
       const written = list.filter((p) => p.question);
       return sample(written.length ? written : list);
@@ -386,7 +386,7 @@ const CreateStoryPage = ({ selectedParameters, setSelectedParameters, onNavigate
           <div className="mb-3 flex items-baseline justify-between">
             <h2 className="m-0 text-[13px] font-semibold leading-5">Your world</h2>
             <span className={`text-xs ${full ? 'text-primary' : 'text-muted-foreground'}`}>
-              {world.length ? `${world.length} of ${MAX_BLOCKS} building blocks` : 'Nothing yet'}
+              {world.length ? `${world.length} building ${world.length === 1 ? 'block' : 'blocks'}` : 'Nothing yet'}
             </span>
           </div>
           <div className="md:min-h-0 md:flex-1 md:overflow-y-auto">
@@ -396,7 +396,7 @@ const CreateStoryPage = ({ selectedParameters, setSelectedParameters, onNavigate
               <>
                 <div className="mb-3.5 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[10px] bg-primary/[0.07] px-3.5 py-2.5 text-[13px]">
                   <span className="flex-1 text-foreground/80">
-                    {rolled ? 'We started you off with a world. Change anything you like.' : full ? `Your world holds ${MAX_BLOCKS}. Remove one to add another.` : 'Add, change or remove building blocks.'}
+                    {rolled ? 'We started you off with a world. Change anything you like.' : 'Add, change or remove building blocks.'}
                   </span>
                   <button type="button" onClick={rollWorld} className="inline-flex items-center gap-1.5 text-primary hover:underline">
                     <Dice width="14" height="14" />Roll again

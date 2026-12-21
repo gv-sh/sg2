@@ -159,6 +159,9 @@ const Slider = ({ param, value, onChange, onCommit }) => {
         {answers.map((a, i) => (
           <span key={a.key} className={`absolute top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full ${has && i <= idx ? 'bg-primary' : 'bg-foreground/30'}`} style={{ left: `calc(0.75rem + (100% - 1.5rem) * ${pos(i) / 100})` }} />
         ))}
+        {answers.map((a, i) => a.today && (
+          <span key={`t${a.key}`} className="absolute top-0 -translate-x-1/2 text-[9px] font-bold uppercase tracking-[0.1em] text-muted-foreground" style={{ left: `calc(0.75rem + (100% - 1.5rem) * ${pos(i) / 100})` }}>today</span>
+        ))}
         {has && (
           <span className="absolute top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-[0_0_0_6px_rgba(235,184,64,0.22)] transition-[left] duration-150" style={{ left: `calc(0.75rem + (100% - 1.5rem) * ${pos(idx) / 100})` }} />
         )}
@@ -473,6 +476,12 @@ const SimpleDeck = ({ layers, byLayer, tone, dotFor, onSelection, onWrite, year 
             </div>
             <h3 ref={qRef} className="absolute left-5 right-5 top-[60px] m-0 text-[24px] font-semibold leading-tight text-primary">
               <QuantumText text={blockLine(card.param)} />
+              {card.param.today && (
+                <span className="mt-2 flex items-start gap-2 text-[13px] font-normal leading-snug text-foreground/80">
+                  <span className="mt-px shrink-0 rounded bg-foreground/80 px-1.5 py-px text-[10px] font-bold uppercase tracking-[0.08em] text-background">Today</span>
+                  <span>{card.param.today}</span>
+                </span>
+              )}
             </h3>
             <div ref={ctrlRef} className="absolute bottom-5 left-5 right-5">
               <div className="mb-3 min-h-[38px] text-[13.5px] leading-snug">
